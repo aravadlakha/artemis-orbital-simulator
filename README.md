@@ -13,6 +13,28 @@ A Python astrodynamics simulator that numerically integrates the planar Earth–
 - **Total Free-Return Duration:** 7.76 days (Earth reentry at 11.02 km/s)
 
 ## Run Locally
+
+Install dependencies and run the default Artemis II–inspired free-return mission:
+
 ```bash
 pip install numpy scipy matplotlib
 python orbital_trajectory_simulator.py
+```
+
+### Customizing Mission Parameters (CLI)
+
+Override the starting orbit, Trans-Lunar Injection (TLI) burn, Moon phase angle, simulation window, or output image path directly from the terminal:
+
+```bash
+python orbital_trajectory_simulator.py --dv 3.16 --phase 36.8 --output custom_flyby.png
+```
+
+| Flag | Description | Default |
+| :--- | :--- | :--- |
+| `--alt` | Starting circular LEO altitude (km) | `185.0` |
+| `--dv` | Trans-Lunar Injection $\Delta v$ (km/s) | `3.1500` |
+| `--phase` | Initial Moon phase angle (deg) | `37.29` |
+| `--days` | Max simulation duration (days) | `9.5` |
+| `--output` | Output plot filename | `artemis_lunar_trajectory.png` |
+
+Run `python orbital_trajectory_simulator.py --help` to view all options.
