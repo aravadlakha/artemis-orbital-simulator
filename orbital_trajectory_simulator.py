@@ -13,6 +13,10 @@ Computes:
   - Earth reentry interface velocity and total mission duration
 """
 
+import argparse
+import numpy as np
+from scipy.integrate import solve_ivp
+import matplotlib.pyplot as plt
 import numpy as np
 from scipy.integrate import solve_ivp
 import matplotlib.pyplot as plt
@@ -248,7 +252,37 @@ def plot_mission(t_dense, y_dense, moon_coords, d_earth_alt, d_moon_alt, speed, 
 
 
 def main():
-    t_dense, y_dense, moon_coords, d_earth_alt, d_moon_alt, speed, m = run_simulation()
+    parser = argparse.ArgumentParser(
+        description="Earth-Moon 3-body orbital trajectory simulator"
+    )
+    parser.add_argument(
+        "--alt", type=float, default=185.0,
+        help="Starting circular LEO altitude in km (default: 185.0)"
+    )
+    parser.add_argument(
+        "--dv", type=float, default=3.1500,
+        help="Trans-Lunar Injection delta-v in km/s (default: 3.1500)"
+    )
+    parser.add_argument(
+        "--phase", type=float, default=37.29,
+        help="Initial Moon phase angle in degrees (default: 37.29)"
+    )
+    parser.add_argument(
+        "--days", type=float, default=9.5,
+        help="Max simulation duration in days (default: 9.5)"
+    )
+    parser.add_argument(
+        "--output", type=str, default="artemis_lunar_trajectory.png",
+        help="Output plot filename (default: artemis_lunar_trajectory.png)"
+    )
+    args = parser.parse_args()
+
+    t_dense, y_dense, moon_coords, d_earth_alt, d_moon_alt, speed, m = run_simulation(
+        leo_alt_km=args.alt,
+        dv_tli_kms=args.dv,
+        moon_phase_deg=args.phase,
+        max_days=args.days,
+    )
 
     print("=" * 64)
     print("  EARTH-MOON ORBITAL TRAJECTORY SIMULATOR — MISSION SUMMARY")
@@ -269,8 +303,11 @@ def main():
     print(f"  Atmospheric Entry Velocity     : {m['reentry_speed_kms']:.3f} km/s")
     print("=" * 64)
 
-    plot_mission(t_dense, y_dense, moon_coords, d_earth_alt, d_moon_alt, speed, m)
-    print("Saved trajectory plot -> artemis_lunar_trajectory.png")
+    plot_mission(
+        t_dense, y_dense, moon_coords, d_earth_alt, d_moon_alt, speed, m,
+        output_path=args.output,
+    )
+    print(f"Saved trajectory plot -> {args.output}")
 
 
 if __name__ == "__main__":
