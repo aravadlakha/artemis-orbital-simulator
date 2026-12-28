@@ -3,1722 +3,2717 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Artemis 3D — Earth–Moon Orbital Trajectory Simulator</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <title>Artemis 3D Orbital Trajectory Simulator — Photorealistic Earth–Moon 3-Body Mission Control</title>
   <style>
     :root {
-      --bg-space: #04070e;
-      --panel-bg: rgba(9, 15, 28, 0.78);
-      --panel-border: rgba(56, 189, 248, 0.22);
-      --accent-cyan: #38bdf8;
-      --accent-amber: #f59e0b;
+      --bg: #02050c;
+      --panel: rgba(7, 12, 24, 0.78);
+      --panel-strong: rgba(10, 17, 34, 0.9);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --green: #34d399;
+      --red: #fb7185;
+      --purple: #a78bfa;
+      --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      margin: 0;
-      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: var(--bg-space);
-      color: #e2e8f0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
       user-select: none;
-    }
-
-    .font-mono-num {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
     }
 
     #canvas-container {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
       z-index: 0;
     }
 
-    /* Frosted aerospace HUD panels */
-    .hud-panel {
-      background: var(--panel-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--panel-border);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    }
-
-    /* Custom sleek range sliders */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 4px;
-      background: rgba(148, 163, 184, 0.25);
-      border-radius: 999px;
-      outline: none;
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #0f172a;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-      cursor: pointer;
-      transition: transform 0.12s ease;
-    }
-
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.18);
-    }
-
-    input[type="range"]::-moz-range-thumb {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #0f172a;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-      cursor: pointer;
-    }
-
-    /* Custom scrollbar for side panels */
-    .hud-scroll::-webkit-scrollbar {
-      width: 5px;
-    }
-    .hud-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .hud-scroll::-webkit-scrollbar-thumb {
-      background: rgba(56, 189, 248, 0.25);
-      border-radius: 999px;
-    }
-
-    /* 3D projected labels */
-    .marker-label {
+    /* Loading Overlay */
+    #loader {
       position: fixed;
-      pointer-events: none;
-      transform: translate(-50%, -140%);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      letter-spacing: 0.04em;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(4, 7, 14, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      white-space: nowrap;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 45%, #0c1730 0%, #02050c 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.18);
+      border-top-color: var(--cyan);
+      animation: spin 0.9s linear infinite;
+    }
+    .loader-text {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 3D Projected Labels Layer */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
       z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .space-label {
+      position: absolute;
+      transform: translate(-50%, -140%);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(4, 9, 20, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      color: #e2e8f0;
+      white-space: nowrap;
+      backdrop-filter: blur(4px);
       transition: opacity 0.15s ease;
     }
+    .space-label.cyan   { border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+    .space-label.amber  { border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; }
+    .space-label.red    { border-color: rgba(251, 113, 133, 0.65); color: #fda4af; }
+    .space-label.green  { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
+    .space-label.purple { border-color: rgba(167, 139, 250, 0.5); color: #c4b5fd; font-size: 9px; padding: 1px 5px; }
 
-    .btn-pill {
+    /* Top Bar */
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      padding: 8px 14px;
+      border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+    }
+    .brand-pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan), 0 0 22px rgba(56, 189, 248, 0.5);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+    .brand h1 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+    .brand span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 1px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 5.5px 9.5px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-family: var(--sans);
+      white-space: nowrap;
+    }
+    .pill-btn:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); }
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    .solo-btn, .gh-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      color: var(--text);
+      text-decoration: none;
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+    .solo-btn:hover, .gh-link:hover {
+      border-color: var(--border-hi);
+      color: var(--cyan);
+    }
+
+    /* Side Panels */
+    .panel {
+      position: fixed;
+      top: 66px;
+      bottom: 84px;
+      width: 304px;
+      z-index: 15;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .panel-left { left: 12px; }
+    .panel-right { right: 12px; width: 316px; }
+    .panel.collapsed.panel-left { transform: translateX(-330px); opacity: 0; pointer-events: none; }
+    .panel.collapsed.panel-right { transform: translateX(340px); opacity: 0; pointer-events: none; }
+
+    .panel-header {
+      padding: 11px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.35);
+    }
+    .panel-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .panel-body {
+      padding: 12px 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      flex: 1;
+    }
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 99px;
+    }
+
+    /* Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .preset-btn {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: var(--text);
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      line-height: 1.25;
+    }
+    .preset-btn small {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: var(--mono);
+    }
+    .preset-btn:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .preset-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.14);
+    }
+    .preset-btn.span2 { grid-column: span 2; }
+
+    /* Sliders */
+    .control-group { display: flex; flex-direction: column; gap: 5px; }
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+    }
+    .control-label { color: #cbd5e1; font-weight: 500; }
+    .control-input {
+      width: 78px;
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      text-align: right;
+    }
+    .control-input:focus { outline: none; border-color: var(--cyan); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #020617;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+
+    /* Visual Layer Toggles */
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 11px;
+    }
+    .chip-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
       transition: all 0.15s ease;
     }
-    .btn-pill:active {
-      transform: scale(0.97);
+    .chip-toggle .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+    }
+    .chip-toggle.on {
+      color: var(--text);
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .chip-toggle.on .dot {
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* Status Badge */
+    .status-badge {
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid transparent;
+    }
+    .status-reentry {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: var(--green);
+    }
+    .status-impact {
+      background: rgba(251, 113, 133, 0.13);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: var(--red);
+    }
+    .status-escape {
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: var(--purple);
+    }
+    .status-flight {
+      background: rgba(245, 158, 11, 0.13);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: var(--amber);
+    }
+
+    /* Telemetry Grid */
+    .telem-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .telem-card {
+      background: rgba(2, 6, 23, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 9px;
+      padding: 7.5px 9px;
+    }
+    .telem-card .k {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .telem-card .v {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text);
+    }
+    .telem-card .v.cyan { color: var(--cyan); }
+    .telem-card .v.amber { color: var(--amber); }
+    .telem-card .v.green { color: var(--green); }
+
+    .summary-table {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .summary-row span:first-child { color: var(--muted); }
+    .summary-row span:last-child {
+      font-family: var(--mono);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Telemetry Chart */
+    .chart-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-family: var(--mono);
+    }
+    #telem-chart {
+      width: 100%;
+      height: 108px;
+      display: block;
+      background: rgba(2, 6, 23, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+    }
+
+    .hotkeys {
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+      font-size: 10px;
+      color: var(--dim);
+      font-family: var(--mono);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    .hotkeys kbd {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 4px;
+      padding: 0 4px;
+      color: #cbd5e1;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      font-size: 10px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 3px; border-radius: 2px; }
+
+    /* Playback Bar */
+    .playback-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(760px, calc(100% - 24px));
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      border-radius: 14px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .icon-btn {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover { background: rgba(56, 189, 248, 0.32); }
+    .icon-btn.secondary {
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.24);
+      color: var(--text);
+    }
+
+    .timeline-wrap { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .timeline-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .timeline-meta strong { color: var(--text); }
+
+    .speed-select {
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 1024px) {
+      .panel { width: 268px; }
+      .panel-right { width: 274px; }
+      .brand span { display: none; }
+    }
+    @media (max-width: 740px) {
+      .panel { top: 108px; bottom: 86px; }
     }
   </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <!-- Three.js WebGL Viewport -->
+  <div id="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-text">Initializing Cislunar 3-Body Engine...</div>
+  </div>
+
   <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
 
-  <!-- 3D Projected Marker Labels -->
-  <div id="label-tli" class="marker-label text-sky-300 border-sky-400/50">TLI BURN</div>
-  <div id="label-peri" class="marker-label text-amber-300 border-amber-400/50">PERICYNTHION</div>
-  <div id="label-end" class="marker-label text-emerald-300 border-emerald-400/50">REENTRY</div>
+  <!-- Top Navigation & View Controls -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-pulse"></div>
+      <div>
+        <h1>Artemis 3D Orbital Simulator</h1>
+        <span>Earth–Moon Restricted 3-Body • Adaptive RK45 • WebGL PBR</span>
+      </div>
+    </div>
 
-  <!-- Top Header Bar -->
-  <header class="fixed top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-3 px-4 py-1.5 rounded-full hud-panel">
-    <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] animate-pulse"></span>
-    <span class="text-xs sm:text-sm font-semibold tracking-wider uppercase text-slate-100">
-      Artemis 3D <span class="text-slate-400 font-normal">| Earth–Moon 3-Body Trajectory Simulator</span>
-    </span>
-    <span class="hidden md:inline-block text-[10px] font-mono-num px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
-      RK45 ADAPTIVE
-    </span>
+    <div class="toolbar">
+      <div class="pill-group" title="Reference Frame (F)">
+        <button class="pill-btn active" data-frame="inertial">Inertial (ECI)</button>
+        <button class="pill-btn" data-frame="rotating">Rotating (Figure-8)</button>
+      </div>
+
+      <div class="pill-group" title="Camera Focus (Keys 1-5)">
+        <button class="pill-btn active" data-cam="overview">Overview</button>
+        <button class="pill-btn" data-cam="earth">Earth</button>
+        <button class="pill-btn" data-cam="moon">Moon</button>
+        <button class="pill-btn" data-cam="craft">Orion</button>
+        <button class="pill-btn" data-cam="top">Top</button>
+      </div>
+
+      <div class="pill-group" title="Body Scale">
+        <button class="pill-btn active" data-scale="visual">Visual 2.2x</button>
+        <button class="pill-btn" data-scale="true">True 1:1</button>
+      </div>
+
+      <button class="solo-btn" id="toggle-hud-btn" title="Toggle HUD (H)">Hide HUD</button>
+
+      <a class="gh-link" href="https://github.com/aravadlakha/artemis-orbital-simulator" target="_blank" rel="noopener">
+        GitHub ↗
+      </a>
+    </div>
   </header>
 
-  <!-- LEFT COLLAPSIBLE PANEL: Mission Parameters & Presets -->
-  <aside id="left-panel-wrapper" class="fixed top-14 left-3 z-20 flex items-start gap-2 max-h-[calc(100vh-135px)]">
-    <div id="left-panel" class="hud-panel rounded-xl w-72 sm:w-80 max-h-[calc(100vh-135px)] flex flex-col overflow-hidden transition-all duration-200">
-      <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-700/60">
-        <div class="flex items-center gap-2">
-          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-          </svg>
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Mission Parameters</h2>
-        </div>
-        <button id="toggle-left-btn" class="text-slate-400 hover:text-sky-300 p-1 rounded" title="Collapse Panel">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="p-3.5 space-y-4 overflow-y-auto hud-scroll">
-        <!-- Mission Presets -->
-        <div>
-          <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-2">Mission Presets</div>
-          <div class="grid grid-cols-1 gap-1.5" id="preset-buttons">
-            <button data-preset="artemis" class="preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30 flex items-center justify-between">
-              <span>1. Artemis II Free-Return</span>
-              <span class="text-[10px] font-mono-num text-sky-300/80">3.150 / 37.29°</span>
-            </button>
-            <button data-preset="impact" class="preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 border border-slate-700/70 text-slate-300 hover:bg-slate-700/70 flex items-center justify-between">
-              <span>2. Lunar Impact (Bullseye)</span>
-              <span class="text-[10px] font-mono-num text-slate-400">3.150 / 41.00°</span>
-            </button>
-            <button data-preset="fast_impact" class="preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 border border-slate-700/70 text-slate-300 hover:bg-slate-700/70 flex items-center justify-between">
-              <span>3. Fast Direct Impact</span>
-              <span class="text-[10px] font-mono-num text-slate-400">3.200 / 46.50°</span>
-            </button>
-            <button data-preset="razor" class="preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 border border-slate-700/70 text-slate-300 hover:bg-slate-700/70 flex items-center justify-between">
-              <span>4. Razor-Thin Flyby</span>
-              <span class="text-[10px] font-mono-num text-slate-400">3.150 / 39.60°</span>
-            </button>
-            <button data-preset="inclined" class="preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 border border-slate-700/70 text-slate-300 hover:bg-slate-700/70 flex items-center justify-between">
-              <span>5. 3D Inclined Flyby</span>
-              <span class="text-[10px] font-mono-num text-slate-400">inc 4.5°</span>
-            </button>
-          </div>
-        </div>
-
-        <hr class="border-slate-700/60" />
-
-        <!-- Parameter Sliders + Number Inputs -->
-        <div class="space-y-3.5">
-          <!-- LEO Altitude -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="num-alt" class="text-xs text-slate-300">LEO Altitude <span class="text-slate-500">(km)</span></label>
-              <input id="num-alt" type="number" min="150" max="1000" step="5" value="185"
-                class="font-mono-num w-20 text-right text-xs bg-slate-900/80 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-400" />
-            </div>
-            <input id="slider-alt" type="range" min="150" max="1000" step="5" value="185" />
-          </div>
-
-          <!-- TLI Delta-v -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="num-dv" class="text-xs text-slate-300">TLI Delta-v <span class="text-slate-500">(km/s)</span></label>
-              <input id="num-dv" type="number" min="3.080" max="3.260" step="0.001" value="3.150"
-                class="font-mono-num w-20 text-right text-xs bg-slate-900/80 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-400" />
-            </div>
-            <input id="slider-dv" type="range" min="3.080" max="3.260" step="0.001" value="3.150" />
-          </div>
-
-          <!-- Moon Phase Angle -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="num-phase" class="text-xs text-slate-300">Moon Phase Angle <span class="text-slate-500">(deg)</span></label>
-              <input id="num-phase" type="number" min="20.00" max="65.00" step="0.01" value="37.29"
-                class="font-mono-num w-20 text-right text-xs bg-slate-900/80 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-400" />
-            </div>
-            <input id="slider-phase" type="range" min="20.00" max="65.00" step="0.01" value="37.29" />
-          </div>
-
-          <!-- 3D TLI Inclination -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="num-inc" class="text-xs text-slate-300">3D TLI Inclination <span class="text-slate-500">(deg)</span></label>
-              <input id="num-inc" type="number" min="-20.0" max="20.0" step="0.1" value="0.0"
-                class="font-mono-num w-20 text-right text-xs bg-slate-900/80 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-400" />
-            </div>
-            <input id="slider-inc" type="range" min="-20.0" max="20.0" step="0.1" value="0.0" />
-          </div>
-
-          <!-- Max Duration -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="num-days" class="text-xs text-slate-300">Max Duration <span class="text-slate-500">(days)</span></label>
-              <input id="num-days" type="number" min="3.0" max="15.0" step="0.5" value="9.5"
-                class="font-mono-num w-20 text-right text-xs bg-slate-900/80 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-400" />
-            </div>
-            <input id="slider-days" type="range" min="3.0" max="15.0" step="0.5" value="9.5" />
-          </div>
-        </div>
-
-        <!-- Legend -->
-        <div class="pt-1 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400">
-          <div class="flex items-center gap-1.5">
-            <span class="w-3 h-0.5 bg-sky-400 rounded"></span>
-            <span>Outbound</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="w-3 h-0.5 bg-amber-400 rounded"></span>
-            <span>Return / Post-Flyby</span>
-          </div>
-        </div>
-      </div>
+  <!-- Left Panel: Mission Controls -->
+  <aside class="panel panel-left" id="panel-left">
+    <div class="panel-header">
+      <span class="panel-title">Flight Dynamics</span>
+      <button class="pill-btn" id="reset-defaults-btn" style="padding:3px 7px;">Reset</button>
     </div>
-
-    <!-- Expand Left Button (when collapsed) -->
-    <button id="expand-left-btn" class="hidden hud-panel p-2 rounded-lg text-sky-400 hover:text-sky-200" title="Expand Mission Parameters">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-      </svg>
-    </button>
-  </aside>
-
-  <!-- RIGHT COLLAPSIBLE PANEL: Telemetry & Mini-Plot -->
-  <aside id="right-panel-wrapper" class="fixed top-14 right-3 z-20 flex items-start gap-2 max-h-[calc(100vh-135px)]">
-    <!-- Expand Right Button (when collapsed) -->
-    <button id="expand-right-btn" class="hidden hud-panel p-2 rounded-lg text-sky-400 hover:text-sky-200" title="Expand Telemetry">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
-
-    <div id="right-panel" class="hud-panel rounded-xl w-76 sm:w-80 max-h-[calc(100vh-135px)] flex flex-col overflow-hidden transition-all duration-200">
-      <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-700/60">
-        <button id="toggle-right-btn" class="text-slate-400 hover:text-sky-300 p-1 rounded" title="Collapse Panel">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-        <div class="flex items-center gap-2">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">Mission Telemetry</h2>
-          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-          </svg>
+    <div class="panel-body">
+      <div>
+        <div class="panel-title" style="margin-bottom:7px;">Mission Presets</div>
+        <div class="preset-grid" id="preset-grid">
+          <button class="preset-btn active" data-preset="artemis">
+            Artemis II
+            <small>Free-Return • 7.76d</small>
+          </button>
+          <button class="preset-btn" data-preset="bullseye">
+            Lunar Impact
+            <small>Bullseye • 3.10d</small>
+          </button>
+          <button class="preset-btn" data-preset="fast_impact">
+            Fast Impact
+            <small>High Δv • 2.28d</small>
+          </button>
+          <button class="preset-btn" data-preset="underburn">
+            Under-Burn
+            <small>Impact • 3.54d</small>
+          </button>
+          <button class="preset-btn" data-preset="flyby">
+            Close Flyby
+            <small>~319 km Alt</small>
+          </button>
+          <button class="preset-btn" data-preset="inclined">
+            3D Inclined
+            <small>4.0° Out-of-Plane</small>
+          </button>
+          <button class="preset-btn span2" data-preset="slingshot">
+            Lunar Gravity-Assist Escape
+            <small>634 km Flyby → Deep Space Hyperbolic Slingshot</small>
+          </button>
         </div>
       </div>
 
-      <div class="p-3.5 space-y-3.5 overflow-y-auto hud-scroll">
-        <!-- Mission Outcome Badge -->
-        <div id="status-badge" class="w-full text-center py-1.5 px-3 rounded-lg text-[11px] font-bold tracking-wider uppercase border bg-emerald-500/15 text-emerald-300 border-emerald-400/40">
-          EARTH REENTRY (FREE-RETURN)
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">LEO Altitude (km)</span>
+          <input class="control-input" id="num-alt" type="number" step="5" min="150" max="1000" value="185" />
         </div>
+        <input id="rng-alt" type="range" min="150" max="1000" step="5" value="185" />
+      </div>
 
-        <!-- Live Playback Telemetry -->
-        <div class="bg-slate-900/65 rounded-lg p-2.5 border border-slate-700/60">
-          <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">
-            <span>Live Spacecraft State</span>
-            <span id="live-met" class="font-mono-num text-sky-300 font-semibold">MET 0d 00h</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="bg-slate-950/60 rounded p-1.5 border border-slate-800">
-              <div class="text-[9px] text-slate-400 uppercase">Earth Alt</div>
-              <div id="live-earth-alt" class="font-mono-num text-xs font-semibold text-slate-100 mt-0.5">--</div>
-            </div>
-            <div class="bg-slate-950/60 rounded p-1.5 border border-slate-800">
-              <div class="text-[9px] text-slate-400 uppercase">Moon Alt</div>
-              <div id="live-moon-alt" class="font-mono-num text-xs font-semibold text-amber-300 mt-0.5">--</div>
-            </div>
-            <div class="bg-slate-950/60 rounded p-1.5 border border-slate-800">
-              <div class="text-[9px] text-slate-400 uppercase">ECI Speed</div>
-              <div id="live-speed" class="font-mono-num text-xs font-semibold text-sky-300 mt-0.5">--</div>
-            </div>
-          </div>
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">TLI Δv Burn (km/s)</span>
+          <input class="control-input" id="num-dv" type="number" step="0.002" min="2.95" max="3.35" value="3.1500" />
         </div>
+        <input id="rng-dv" type="range" min="2.95" max="3.35" step="0.001" value="3.1500" />
+      </div>
 
-        <!-- Mission Summary Metrics Table -->
-        <div class="space-y-1.5 text-xs">
-          <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Mission Summary</div>
-          <div class="divide-y divide-slate-800/80 bg-slate-900/45 rounded-lg px-2.5 py-1 border border-slate-800/80">
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Circular LEO Velocity</span>
-              <span id="m-vleo" class="font-mono-num text-slate-200">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Hohmann / 3-Body TLI Δv</span>
-              <span id="m-dvtli" class="font-mono-num text-sky-300">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Pericynthion Altitude</span>
-              <span id="m-peri-alt" class="font-mono-num text-amber-300 font-medium">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Pericynthion Time</span>
-              <span id="m-peri-day" class="font-mono-num text-slate-200">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Optional LOI Capture Δv</span>
-              <span id="m-loi" class="font-mono-num text-slate-200">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Total Mission Duration</span>
-              <span id="m-duration" class="font-mono-num text-slate-200">--</span>
-            </div>
-            <div class="flex justify-between py-1">
-              <span id="m-term-label" class="text-slate-400">Reentry Velocity</span>
-              <span id="m-term-speed" class="font-mono-num text-emerald-300 font-medium">--</span>
-            </div>
-          </div>
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Moon Phase Angle (°)</span>
+          <input class="control-input" id="num-phase" type="number" step="0.1" min="0" max="90" value="37.29" />
         </div>
+        <input id="rng-phase" type="range" min="0" max="90" step="0.05" value="37.29" />
+      </div>
 
-        <!-- Live Mini Telemetry Chart -->
-        <div>
-          <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">
-            <span>Telemetry Profile</span>
-            <div class="flex items-center gap-2">
-              <span class="text-amber-400">● Moon Alt</span>
-              <span class="text-sky-400">● Speed</span>
-            </div>
-          </div>
-          <div class="bg-slate-950/75 rounded-lg p-1.5 border border-slate-800">
-            <canvas id="telemetry-chart" class="w-full h-32 block"></canvas>
-          </div>
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">3D Inclination (°)</span>
+          <input class="control-input" id="num-inc" type="number" step="0.5" min="-25" max="25" value="0.0" />
         </div>
+        <input id="rng-inc" type="range" min="-25" max="25" step="0.25" value="0.0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Max Sim Time (days)</span>
+          <input class="control-input" id="num-days" type="number" step="0.5" min="2" max="18" value="9.5" />
+        </div>
+        <input id="rng-days" type="range" min="2" max="18" step="0.5" value="9.5" />
+      </div>
+
+      <div>
+        <div class="panel-title" style="margin-bottom:6px;">Visual Overlays</div>
+        <div class="toggle-grid">
+          <button class="chip-toggle on" data-toggle="labels"><span>3D Labels</span><span class="dot"></span></button>
+          <button class="chip-toggle on" data-toggle="bloom"><span>Cinematic Bloom</span><span class="dot"></span></button>
+          <button class="chip-toggle on" data-toggle="soi"><span>Lunar SOI</span><span class="dot"></span></button>
+          <button class="chip-toggle" data-toggle="lagrange"><span>Lagrange L1–L5</span><span class="dot"></span></button>
+          <button class="chip-toggle on" data-toggle="vectors"><span>Vel/Grav Vecs</span><span class="dot"></span></button>
+          <button class="chip-toggle" data-toggle="grid"><span>Ecliptic Grid</span><span class="dot"></span></button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:var(--cyan);"></span>Outbound</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--amber);"></span>Return</span>
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8;opacity:0.4;"></span>Lunar SOI</span>
       </div>
     </div>
   </aside>
 
-  <!-- BOTTOM PLAYBACK & VIEW CONTROLS BAR -->
-  <footer class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-24px)] max-w-5xl hud-panel rounded-2xl px-3.5 py-2.5 flex flex-col gap-2">
-    <!-- Row 1: Playback Controls & Timeline Scrubber -->
-    <div class="flex items-center gap-3">
-      <button id="btn-play" class="btn-pill flex items-center justify-center w-8 h-8 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.5)]" title="Play / Pause">
-        <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-        </svg>
-        <svg id="icon-play" class="w-4 h-4 hidden ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M8 5v14l11-7z" />
-        </svg>
-      </button>
-
-      <button id="btn-reset" class="btn-pill flex items-center justify-center w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="Reset Playback">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-        </svg>
-      </button>
-
-      <div class="flex-1 flex items-center gap-2.5">
-        <span id="time-current" class="font-mono-num text-xs text-sky-300 w-16 text-right">Day 0.00</span>
-        <input id="timeline-scrubber" type="range" min="0" max="1000" step="1" value="0" class="flex-1" />
-        <span id="time-total" class="font-mono-num text-xs text-slate-400 w-16">Day 7.76</span>
+  <!-- Right Panel: Live Telemetry & Mission Summary -->
+  <aside class="panel panel-right" id="panel-right">
+    <div class="panel-header">
+      <span class="panel-title">Telemetry & Guidance</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);" id="step-count">— steps</span>
+    </div>
+    <div class="panel-body">
+      <div class="status-badge status-reentry" id="status-badge">
+        <span id="status-text">FREE-RETURN REENTRY</span>
+        <span id="status-sub">7.76 d</span>
       </div>
 
-      <!-- Speed Selector -->
-      <div class="hidden sm:flex items-center bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/70 text-[11px] font-mono-num">
-        <button data-speed="0.25" class="speed-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white">0.25x</button>
-        <button data-speed="0.5" class="speed-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white">0.5x</button>
-        <button data-speed="1" class="speed-btn px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 font-semibold">1x</button>
-        <button data-speed="2" class="speed-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white">2x</button>
-        <button data-speed="5" class="speed-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white">5x</button>
+      <div class="telem-grid">
+        <div class="telem-card">
+          <div class="k">MET (Day / Hr)</div>
+          <div class="v cyan" id="t-day">0d 00:00</div>
+        </div>
+        <div class="telem-card">
+          <div class="k">ECI Velocity</div>
+          <div class="v" id="t-speed">10.94 km/s</div>
+        </div>
+        <div class="telem-card">
+          <div class="k">Earth Altitude</div>
+          <div class="v" id="t-earth-alt">185 km</div>
+        </div>
+        <div class="telem-card">
+          <div class="k">Moon Altitude</div>
+          <div class="v amber" id="t-moon-alt">382,000 km</div>
+        </div>
+        <div class="telem-card">
+          <div class="k">Moon-Rel Speed</div>
+          <div class="v" id="t-moon-spd">10.42 km/s</div>
+        </div>
+        <div class="telem-card">
+          <div class="k">Orbital Energy ε</div>
+          <div class="v green" id="t-energy">-0.94 km²/s²</div>
+        </div>
+      </div>
+
+      <div class="summary-table">
+        <div class="summary-row">
+          <span>Analytical Hohmann Δv</span>
+          <span id="m-hohmann">—</span>
+        </div>
+        <div class="summary-row">
+          <span>3-Body Numerical TLI Δv</span>
+          <span id="m-tli">—</span>
+        </div>
+        <div class="summary-row">
+          <span>Pericynthion Altitude</span>
+          <span id="m-peri-alt">—</span>
+        </div>
+        <div class="summary-row">
+          <span>Pericynthion Time</span>
+          <span id="m-peri-time">—</span>
+        </div>
+        <div class="summary-row">
+          <span>Optional LOI Capture Δv</span>
+          <span id="m-loi">—</span>
+        </div>
+        <div class="summary-row">
+          <span>Terminal Velocity</span>
+          <span id="m-end-vel">—</span>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span style="color:var(--cyan);">● Speed (km/s)</span>
+          <span style="color:var(--amber);">● Moon Alt (km)</span>
+        </div>
+        <canvas id="telem-chart" width="286" height="108"></canvas>
+      </div>
+
+      <div class="hotkeys">
+        <span><kbd>Space</kbd> Play</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>F</kbd> Frame</span>
+        <span><kbd>H</kbd> HUD</span>
+        <span><kbd>1</kbd>-<kbd>5</kbd> Cams</span>
       </div>
     </div>
+  </aside>
 
-    <!-- Row 2: Reference Frame, Scale Mode, Camera Focus -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/50 text-[11px]">
-      <!-- Reference Frame Toggle -->
-      <div class="flex items-center gap-1.5">
-        <span class="text-slate-400 uppercase tracking-wider text-[10px] mr-1">Frame:</span>
-        <div class="flex bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/70">
-          <button id="frame-eci" class="btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium">Inertial (ECI)</button>
-          <button id="frame-rot" class="btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200">Rotating (Synodic)</button>
-        </div>
-      </div>
+  <!-- Bottom Playback Bar -->
+  <div class="playback-bar">
+    <button class="icon-btn" id="btn-play" title="Play / Pause (Space)">⏸</button>
+    <button class="icon-btn secondary" id="btn-restart" title="Restart Mission (R)">↺</button>
 
-      <!-- Scale Mode Toggle -->
-      <div class="flex items-center gap-1.5">
-        <span class="text-slate-400 uppercase tracking-wider text-[10px] mr-1">Scale:</span>
-        <div class="flex bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/70">
-          <button id="scale-visual" class="btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium">Enhanced Visual</button>
-          <button id="scale-true" class="btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200">True Scale</button>
-        </div>
+    <div class="timeline-wrap">
+      <div class="timeline-meta">
+        <span>T+ <strong id="scrub-time">0.00</strong> / <span id="scrub-max">7.76</span> days</span>
+        <span id="scrub-phase">TLI BURN</span>
       </div>
-
-      <!-- Camera Focus Controls -->
-      <div class="flex items-center gap-1.5">
-        <span class="text-slate-400 uppercase tracking-wider text-[10px] mr-1">Camera:</span>
-        <div class="flex bg-slate-900/80 rounded-lg p-0.5 border border-slate-700/70">
-          <button data-cam="overview" class="cam-btn btn-pill px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 font-medium">Overview</button>
-          <button data-cam="earth" class="cam-btn btn-pill px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200">Earth</button>
-          <button data-cam="moon" class="cam-btn btn-pill px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200">Moon</button>
-          <button data-cam="craft" class="cam-btn btn-pill px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200">Spacecraft</button>
-        </div>
-      </div>
+      <input id="timeline-slider" type="range" min="0" max="1" step="0.0004" value="0" />
     </div>
-  </footer>
 
-  <script>
+    <select class="speed-select" id="speed-select" title="Playback Speed">
+      <option value="0.25">0.25x</option>
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1.0x</option>
+      <option value="2">2.0x</option>
+      <option value="4">4.0x</option>
+    </select>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
     // =========================================================================
-    // 1. EXACT PHYSICAL CONSTANTS (Earth–Moon Restricted 3-Body Model)
+    // 1. PHYSICAL CONSTANTS (Matching orbital_trajectory_simulator.py exactly)
     // =========================================================================
-    const MU_EARTH = 398600.4418;          // km^3 / s^2
-    const MU_MOON = 4902.800066;           // km^3 / s^2
-    const R_EARTH = 6378.137;              // km
-    const R_MOON = 1737.4;                 // km
-    const D_EARTH_MOON = 384400.0;         // km
-    const OMEGA_MOON = Math.sqrt((MU_EARTH + MU_MOON) / Math.pow(D_EARTH_MOON, 3)); // rad/s
-    const REENTRY_ALT_KM = 80.0;           // km
-    const SEC_PER_DAY = 86400.0;
+    const MU_EARTH = 398600.4418;
+    const MU_MOON  = 4902.800066;
+    const R_EARTH  = 6378.137;
+    const R_MOON   = 1737.4;
+    const D_EM     = 384400.0;
+    const R_SOI_MOON = 66100.0; // Moon Hill/Laplace Sphere of Influence (km)
+    const OMEGA_MOON = Math.sqrt((MU_EARTH + MU_MOON) / (D_EM ** 3));
+    const SCALE = 1 / 10000; // 1 Three.js unit = 10,000 km
+    const SUN_DIR = new THREE.Vector3(0.82, 0.22, 0.53).normalize();
 
-    // 3D Scene unit conversion: 1 Three.js unit = 10,000 km
-    // So Earth-Moon distance = 38.44 units
-    const KM_TO_SCENE = 1.0 / 10000.0;
-
-    // Mission Presets
     const PRESETS = {
-      artemis:     { alt: 185, dv: 3.150, phase: 37.29, inc: 0.0, days: 9.5 },
-      impact:      { alt: 185, dv: 3.150, phase: 41.00, inc: 0.0, days: 9.5 },
-      fast_impact: { alt: 185, dv: 3.200, phase: 46.50, inc: 0.0, days: 9.5 },
-      razor:       { alt: 185, dv: 3.150, phase: 39.60, inc: 0.0, days: 9.5 },
-      inclined:    { alt: 185, dv: 3.150, phase: 37.29, inc: 4.5, days: 9.5 }
+      artemis:     { alt: 185, dv: 3.1500, phase: 37.29, inc: 0.0, days: 9.5 },
+      bullseye:    { alt: 185, dv: 3.1500, phase: 41.00, inc: 0.0, days: 9.5 },
+      fast_impact: { alt: 185, dv: 3.2000, phase: 46.50, inc: 0.0, days: 9.5 },
+      underburn:   { alt: 185, dv: 3.1400, phase: 37.29, inc: 0.0, days: 9.5 },
+      flyby:       { alt: 185, dv: 3.1500, phase: 39.60, inc: 0.0, days: 9.5 },
+      inclined:    { alt: 185, dv: 3.1500, phase: 37.29, inc: 4.0, days: 9.5 },
+      slingshot:   { alt: 185, dv: 3.1500, phase: 42.30, inc: 0.0, days: 9.5 },
     };
 
     // =========================================================================
-    // 2. ADAPTIVE DORMAND-PRINCE RK45 3-BODY PHYSICS ENGINE
+    // 2. 3D ADAPTIVE DORMAND-PRINCE RK45 3-BODY PHYSICS ENGINE
     // =========================================================================
-    function moonState(t, theta0) {
-      const th = theta0 + OMEGA_MOON * t;
-      const c = Math.cos(th);
-      const s = Math.sin(th);
-      return {
-        th,
-        rx: D_EARTH_MOON * c,
-        ry: D_EARTH_MOON * s,
-        rz: 0,
-        vx: -OMEGA_MOON * D_EARTH_MOON * s,
-        vy: OMEGA_MOON * D_EARTH_MOON * c,
-        vz: 0
-      };
+    function moonPos(t, th0) {
+      const th = th0 + OMEGA_MOON * t;
+      return [D_EM * Math.cos(th), D_EM * Math.sin(th), 0];
     }
 
-    /**
-     * 3D Restricted 3-Body Equations of Motion in ECI frame
-     * Includes Earth gravity, Moon gravity, and indirect acceleration
-     */
-    function derivatives(t, y, theta0, out) {
+    function moonVel(t, th0) {
+      const th = th0 + OMEGA_MOON * t;
+      const v = OMEGA_MOON * D_EM;
+      return [-v * Math.sin(th), v * Math.cos(th), 0];
+    }
+
+    function deriv(t, y, th0) {
       const rx = y[0], ry = y[1], rz = y[2];
       const vx = y[3], vy = y[4], vz = y[5];
+      const th = th0 + OMEGA_MOON * t;
+      const mx = D_EM * Math.cos(th);
+      const my = D_EM * Math.sin(th);
 
-      const th = theta0 + OMEGA_MOON * t;
-      const mx = D_EARTH_MOON * Math.cos(th);
-      const my = D_EARTH_MOON * Math.sin(th);
-
-      // Earth gravity
-      const r2 = rx * rx + ry * ry + rz * rz;
+      const dx = rx - mx, dy = ry - my, dz = rz;
+      const r2 = rx*rx + ry*ry + rz*rz;
       const r3 = r2 * Math.sqrt(r2);
-      const fE = -MU_EARTH / r3;
-
-      // Moon gravity
-      const dx = rx - mx;
-      const dy = ry - my;
-      const dz = rz;
-      const d2 = dx * dx + dy * dy + dz * dz;
+      const d2 = dx*dx + dy*dy + dz*dz;
       const d3 = d2 * Math.sqrt(d2);
-      const fM = -MU_MOON / d3;
+      const m3 = D_EM * D_EM * D_EM;
 
-      // Indirect acceleration (Earth's wobble due to Moon)
-      const rm3 = D_EARTH_MOON * D_EARTH_MOON * D_EARTH_MOON;
-      const fInd = -MU_MOON / rm3;
-
-      out[0] = vx;
-      out[1] = vy;
-      out[2] = vz;
-      out[3] = fE * rx + fM * dx + fInd * mx;
-      out[4] = fE * ry + fM * dy + fInd * my;
-      out[5] = fE * rz + fM * dz;
+      const ax = -MU_EARTH * rx / r3 - MU_MOON * dx / d3 - MU_MOON * mx / m3;
+      const ay = -MU_EARTH * ry / r3 - MU_MOON * dy / d3 - MU_MOON * my / m3;
+      const az = -MU_EARTH * rz / r3 - MU_MOON * dz / d3;
+      return [vx, vy, vz, ax, ay, az];
     }
 
-    // Dormand-Prince 5(4) Butcher Tableau
-    const DP_C2 = 1 / 5, DP_C3 = 3 / 10, DP_C4 = 4 / 5, DP_C5 = 8 / 9;
-    const DP_A21 = 1 / 5;
-    const DP_A31 = 3 / 40, DP_A32 = 9 / 40;
-    const DP_A41 = 44 / 45, DP_A42 = -56 / 15, DP_A43 = 32 / 9;
-    const DP_A51 = 19372 / 6561, DP_A52 = -25360 / 2187, DP_A53 = 64448 / 6561, DP_A54 = -212 / 729;
-    const DP_A61 = 9017 / 3168, DP_A62 = -355 / 33, DP_A63 = 46732 / 5247, DP_A64 = 49 / 176, DP_A65 = -5103 / 18656;
-    const DP_A71 = 35 / 384, DP_A73 = 500 / 1113, DP_A74 = 125 / 192, DP_A75 = -2187 / 6784, DP_A76 = 11 / 84;
-    // Error coefficients (b_i - b*_i)
-    const DP_E1 = 71 / 57600, DP_E3 = -71 / 16695, DP_E4 = 71 / 1920, DP_E5 = -17253 / 339200, DP_E6 = 22 / 525, DP_E7 = -1 / 40;
+    function rk45Step(t, y, h, th0, k1) {
+      const y2 = new Array(6);
+      for (let i = 0; i < 6; i++) y2[i] = y[i] + h * 0.2 * k1[i];
+      const k2 = deriv(t + h * 0.2, y2, th0);
 
-    /**
-     * Single RK45 step helper (used for both main integration and event bisection)
-     */
-    function rk45Step(t, y, h, theta0, k1) {
-      const k2 = new Float64Array(6);
-      const k3 = new Float64Array(6);
-      const k4 = new Float64Array(6);
-      const k5 = new Float64Array(6);
-      const k6 = new Float64Array(6);
-      const k7 = new Float64Array(6);
-      const yt = new Float64Array(6);
-      const yNext = new Float64Array(6);
+      const y3 = new Array(6);
+      for (let i = 0; i < 6; i++) y3[i] = y[i] + h * ((3/40)*k1[i] + (9/40)*k2[i]);
+      const k3 = deriv(t + h * 0.3, y3, th0);
 
-      for (let i = 0; i < 6; i++) yt[i] = y[i] + h * DP_A21 * k1[i];
-      derivatives(t + DP_C2 * h, yt, theta0, k2);
+      const y4 = new Array(6);
+      for (let i = 0; i < 6; i++) y4[i] = y[i] + h * ((44/45)*k1[i] - (56/15)*k2[i] + (32/9)*k3[i]);
+      const k4 = deriv(t + h * 0.8, y4, th0);
 
-      for (let i = 0; i < 6; i++) yt[i] = y[i] + h * (DP_A31 * k1[i] + DP_A32 * k2[i]);
-      derivatives(t + DP_C3 * h, yt, theta0, k3);
-
-      for (let i = 0; i < 6; i++) yt[i] = y[i] + h * (DP_A41 * k1[i] + DP_A42 * k2[i] + DP_A43 * k3[i]);
-      derivatives(t + DP_C4 * h, yt, theta0, k4);
-
-      for (let i = 0; i < 6; i++) yt[i] = y[i] + h * (DP_A51 * k1[i] + DP_A52 * k2[i] + DP_A53 * k3[i] + DP_A54 * k4[i]);
-      derivatives(t + DP_C5 * h, yt, theta0, k5);
-
-      for (let i = 0; i < 6; i++) yt[i] = y[i] + h * (DP_A61 * k1[i] + DP_A62 * k2[i] + DP_A63 * k3[i] + DP_A64 * k4[i] + DP_A65 * k5[i]);
-      derivatives(t + h, yt, theta0, k6);
-
+      const y5 = new Array(6);
       for (let i = 0; i < 6; i++) {
-        yNext[i] = y[i] + h * (DP_A71 * k1[i] + DP_A73 * k3[i] + DP_A74 * k4[i] + DP_A75 * k5[i] + DP_A76 * k6[i]);
+        y5[i] = y[i] + h * ((19372/6561)*k1[i] - (25360/2187)*k2[i] + (64448/6561)*k3[i] - (212/729)*k4[i]);
       }
-      derivatives(t + h, yNext, theta0, k7);
+      const k5 = deriv(t + h * (8/9), y5, th0);
 
-      const err = new Float64Array(6);
+      const y6 = new Array(6);
       for (let i = 0; i < 6; i++) {
-        err[i] = h * (DP_E1 * k1[i] + DP_E3 * k3[i] + DP_E4 * k4[i] + DP_E5 * k5[i] + DP_E6 * k6[i] + DP_E7 * k7[i]);
+        y6[i] = y[i] + h * ((9017/3168)*k1[i] - (355/33)*k2[i] + (46732/5247)*k3[i] + (49/176)*k4[i] - (5103/18656)*k5[i]);
       }
+      const k6 = deriv(t + h, y6, th0);
 
-      return { yNext, k7, err };
-    }
-
-    function earthAltKm(y) {
-      return Math.sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]) - R_EARTH;
-    }
-
-    function moonAltKm(t, y, theta0) {
-      const th = theta0 + OMEGA_MOON * t;
-      const dx = y[0] - D_EARTH_MOON * Math.cos(th);
-      const dy = y[1] - D_EARTH_MOON * Math.sin(th);
-      const dz = y[2];
-      return Math.sqrt(dx * dx + dy * dy + dz * dz) - R_MOON;
-    }
-
-    /**
-     * Exact event bisection refinement within [t0, t0 + dt]
-     */
-    function refineEvent(t0, y0, k1, dt, theta0, eventFn) {
-      let lo = 0.0;
-      let hi = dt;
-      let yMid = y0;
-      for (let iter = 0; iter < 28; iter++) {
-        const mid = 0.5 * (lo + hi);
-        const res = rk45Step(t0, y0, mid, theta0, k1);
-        yMid = res.yNext;
-        const val = eventFn(t0 + mid, yMid);
-        if (val > 0) {
-          lo = mid;
-        } else {
-          hi = mid;
-        }
-        if (Math.abs(hi - lo) < 1e-4) break;
+      const yNext = new Array(6);
+      for (let i = 0; i < 6; i++) {
+        yNext[i] = y[i] + h * ((35/384)*k1[i] + (500/1113)*k3[i] + (125/192)*k4[i] - (2187/6784)*k5[i] + (11/84)*k6[i]);
       }
-      const hFinal = 0.5 * (lo + hi);
-      const finalRes = rk45Step(t0, y0, hFinal, theta0, k1);
-      return { t: t0 + hFinal, y: finalRes.yNext };
+      const k7 = deriv(t + h, yNext, th0);
+
+      const err = new Array(6);
+      for (let i = 0; i < 6; i++) {
+        err[i] = h * ((71/57600)*k1[i] - (71/16695)*k3[i] + (71/1920)*k4[i] - (17253/339200)*k5[i] + (22/525)*k6[i] - (1/40)*k7[i]);
+      }
+      return { yNext, err, k7 };
     }
 
-    /**
-     * Run full 3D Earth-Moon 3-Body simulation
-     */
+    const earthAlt = (st) => Math.hypot(st[0], st[1], st[2]) - R_EARTH;
+    const moonAlt  = (t, st, th0) => {
+      const m = moonPos(t, th0);
+      return Math.hypot(st[0] - m[0], st[1] - m[1], st[2] - m[2]) - R_MOON;
+    };
+
     function runSimulation(params) {
-      const { alt: leo_alt_km, dv: dv_tli_kms, phase: moon_phase_deg, inc: inc_deg, days: max_days } = params;
+      const r0 = R_EARTH + params.alt;
+      const vLeo = Math.sqrt(MU_EARTH / r0);
+      const aTrans = 0.5 * (r0 + D_EM);
+      const dvHohmann = Math.sqrt(MU_EARTH * (2 / r0 - 1 / aTrans)) - vLeo;
 
-      const theta0 = moon_phase_deg * Math.PI / 180.0;
-      const inc_rad = inc_deg * Math.PI / 180.0;
+      const v0 = vLeo + params.dv;
+      const th0 = params.phase * Math.PI / 180;
+      const incRad = params.inc * Math.PI / 180;
 
-      const r0 = R_EARTH + leo_alt_km;
-      const v_leo = Math.sqrt(MU_EARTH / r0);
-      const v0 = v_leo + dv_tli_kms;
+      let y = [0, -r0, 0, v0 * Math.cos(incRad), 0, v0 * Math.sin(incRad)];
+      let t = 0;
+      const tEnd = params.days * 86400;
+      let h = 5.0;
+      const rtol = 1e-8, atol = 1e-8;
+      let k1 = deriv(t, y, th0);
 
-      // Analytical Hohmann TLI delta-v baseline
-      const dv_hohmann = Math.sqrt(MU_EARTH * (2.0 / r0 - 2.0 / (r0 + D_EARTH_MOON))) - v_leo;
+      const rawT = [0];
+      const rawY = [y.slice()];
+      let outcome = 'IN_FLIGHT';
+      let steps = 0;
 
-      // Initial state in ECI
-      let y = new Float64Array([
-        0.0,
-        -r0,
-        0.0,
-        v0 * Math.cos(inc_rad),
-        0.0,
-        v0 * Math.sin(inc_rad)
-      ]);
+      while (t < tEnd && steps < 50000) {
+        if (t + h > tEnd) h = tEnd - t;
+        const { yNext, err, k7 } = rk45Step(t, y, h, th0, k1);
 
-      let t = 0.0;
-      const tMax = max_days * SEC_PER_DAY;
-      const rtol = 1e-8;
-      const atol = 1e-8;
-      let h = 10.0;
-      const hMin = 1e-3;
-      const hMax = 900.0; // cap step at 15 min for smooth trajectory & reliable event detection
-
-      let k1 = new Float64Array(6);
-      derivatives(t, y, theta0, k1);
-
-      const states = [];
-      function pushState(time, state) {
-        const ms = moonState(time, theta0);
-        const eAlt = earthAltKm(state);
-        const dx = state[0] - ms.rx;
-        const dy = state[1] - ms.ry;
-        const dz = state[2] - ms.rz;
-        const mAlt = Math.sqrt(dx * dx + dy * dy + dz * dz) - R_MOON;
-        const spd = Math.sqrt(state[3] * state[3] + state[4] * state[4] + state[5] * state[5]);
-        const rvx = state[3] - ms.vx;
-        const rvy = state[4] - ms.vy;
-        const rvz = state[5] - ms.vz;
-        const mRelSpd = Math.sqrt(rvx * rvx + rvy * rvy + rvz * rvz);
-
-        states.push({
-          t: time,
-          x: state[0], y: state[1], z: state[2],
-          vx: state[3], vy: state[4], vz: state[5],
-          mx: ms.rx, my: ms.ry, th: ms.th,
-          eAlt, mAlt, spd, mRelSpd
-        });
-      }
-
-      pushState(t, y);
-
-      let status = "OPEN TRAJECTORY";
-      let maxSteps = 25000;
-      let stepCount = 0;
-
-      while (t < tMax && stepCount < maxSteps) {
-        stepCount++;
-        if (t + h > tMax) h = tMax - t;
-
-        const { yNext, k7, err } = rk45Step(t, y, h, theta0, k1);
-
-        // Compute normalized error norm
-        let errNorm = 0.0;
+        let errSq = 0;
         for (let i = 0; i < 6; i++) {
           const sc = atol + rtol * Math.max(Math.abs(y[i]), Math.abs(yNext[i]));
-          const ratio = err[i] / sc;
-          errNorm += ratio * ratio;
+          const r = err[i] / sc;
+          errSq += r * r;
         }
-        errNorm = Math.sqrt(errNorm / 6.0);
+        const errNorm = Math.sqrt(errSq / 6);
 
-        if (errNorm <= 1.0 || h <= hMin) {
-          // Check terminal events across [t, t + h]
-          const prevMoonAlt = moonAltKm(t, y, theta0);
-          const nextMoonAlt = moonAltKm(t + h, yNext, theta0);
+        if (errNorm <= 1.0) {
+          const ea0 = earthAlt(y) - 80.0;
+          const ea1 = earthAlt(yNext) - 80.0;
+          const ma0 = moonAlt(t, y, th0);
+          const ma1 = moonAlt(t + h, yNext, th0);
 
-          if (prevMoonAlt > 0 && nextMoonAlt <= 0) {
-            const ev = refineEvent(t, y, k1, h, theta0, (tt, yy) => moonAltKm(tt, yy, theta0));
-            pushState(ev.t, ev.y);
-            status = "LUNAR IMPACT";
+          if (t > 600 && ea0 > 0 && ea1 <= 0) {
+            let lo = 0, hi = h;
+            for (let it = 0; it < 28; it++) {
+              const mid = 0.5 * (lo + hi);
+              const ym = rk45Step(t, y, mid, th0, k1).yNext;
+              if (earthAlt(ym) - 80.0 > 0) lo = mid; else hi = mid;
+            }
+            const yHit = rk45Step(t, y, hi, th0, k1).yNext;
+            t += hi; y = yHit;
+            rawT.push(t); rawY.push(y.slice());
+            outcome = 'REENTRY';
+            steps++;
             break;
           }
 
-          const prevReentry = earthAltKm(y) - REENTRY_ALT_KM;
-          const nextReentry = earthAltKm(yNext) - REENTRY_ALT_KM;
-
-          if (t + h > 1800.0 && prevReentry > 0 && nextReentry <= 0) {
-            const ev = refineEvent(t, y, k1, h, theta0, (tt, yy) => earthAltKm(yy) - REENTRY_ALT_KM);
-            pushState(ev.t, ev.y);
-            status = "EARTH REENTRY (FREE-RETURN)";
+          if (ma0 > 0 && ma1 <= 0) {
+            let lo = 0, hi = h;
+            for (let it = 0; it < 28; it++) {
+              const mid = 0.5 * (lo + hi);
+              const ym = rk45Step(t, y, mid, th0, k1).yNext;
+              if (moonAlt(t + mid, ym, th0) > 0) lo = mid; else hi = mid;
+            }
+            const yHit = rk45Step(t, y, hi, th0, k1).yNext;
+            t += hi; y = yHit;
+            rawT.push(t); rawY.push(y.slice());
+            outcome = 'LUNAR_IMPACT';
+            steps++;
             break;
           }
 
-          t += h;
-          y = yNext;
-          k1 = k7;
-          pushState(t, y);
-
-          const factor = errNorm === 0 ? 2.5 : Math.min(2.5, Math.max(0.2, 0.9 * Math.pow(errNorm, -0.2)));
-          h = Math.min(hMax, Math.max(hMin, h * factor));
-        } else {
-          const factor = Math.max(0.2, 0.9 * Math.pow(errNorm, -0.25));
-          h = Math.max(hMin, h * factor);
+          t += h; y = yNext; k1 = k7;
+          rawT.push(t); rawY.push(y.slice());
+          steps++;
         }
+
+        const fac = errNorm === 0 ? 5.0 : Math.min(5.0, Math.max(0.2, 0.9 * Math.pow(errNorm, -0.2)));
+        h = Math.min(900.0, Math.max(0.05, h * fac));
       }
 
-      // Find Pericynthion (closest lunar approach)
-      let periIdx = 0;
+      if (outcome === 'IN_FLIGHT') {
+        const rEnd = Math.hypot(y[0], y[1], y[2]);
+        const vEnd = Math.hypot(y[3], y[4], y[5]);
+        if (0.5 * vEnd * vEnd - MU_EARTH / rEnd > 0) outcome = 'ESCAPE';
+      }
+
+      const N = 1200;
+      const totalT = rawT[rawT.length - 1];
+      const samples = new Array(N);
+      let seg = 0;
       let minMoonAlt = Infinity;
-      for (let i = 0; i < states.length; i++) {
-        if (states[i].mAlt < minMoonAlt) {
-          minMoonAlt = states[i].mAlt;
-          periIdx = i;
-        }
+      let periIdx = 0;
+
+      for (let i = 0; i < N; i++) {
+        const ti = (i / (N - 1)) * totalT;
+        while (seg < rawT.length - 2 && rawT[seg + 1] < ti) seg++;
+        const t0 = rawT[seg], t1 = rawT[seg + 1];
+        const dt = Math.max(1e-9, t1 - t0);
+        const s = Math.min(1, Math.max(0, (ti - t0) / dt));
+        const a = rawY[seg], b = rawY[seg + 1];
+
+        const s2 = s * s, s3 = s2 * s;
+        const h00 = 2*s3 - 3*s2 + 1;
+        const h10 = s3 - 2*s2 + s;
+        const h01 = -2*s3 + 3*s2;
+        const h11 = s3 - s2;
+
+        const rx = h00*a[0] + h10*dt*a[3] + h01*b[0] + h11*dt*b[3];
+        const ry = h00*a[1] + h10*dt*a[4] + h01*b[1] + h11*dt*b[4];
+        const rz = h00*a[2] + h10*dt*a[5] + h01*b[2] + h11*dt*b[5];
+        const vx = a[3] + s * (b[3] - a[3]);
+        const vy = a[4] + s * (b[4] - a[4]);
+        const vz = a[5] + s * (b[5] - a[5]);
+
+        const m = moonPos(ti, th0);
+        const mv = moonVel(ti, th0);
+        const rMag = Math.hypot(rx, ry, rz);
+        const eAlt = rMag - R_EARTH;
+        const mAlt = Math.max(0, Math.hypot(rx - m[0], ry - m[1], rz - m[2]) - R_MOON);
+        const spd = Math.hypot(vx, vy, vz);
+        const vRel = Math.hypot(vx - mv[0], vy - mv[1], vz - mv[2]);
+        const energy = 0.5 * spd * spd - MU_EARTH / rMag;
+        const acc = deriv(ti, [rx, ry, rz, vx, vy, vz], th0);
+
+        samples[i] = {
+          t: ti, rx, ry, rz, vx, vy, vz,
+          ax: acc[3], ay: acc[4], az: acc[5],
+          mx: m[0], my: m[1], eAlt, mAlt, spd, vRel, energy
+        };
+        if (mAlt < minMoonAlt) { minMoonAlt = mAlt; periIdx = i; }
       }
-      const periState = states[periIdx];
-      const periAltKm = Math.max(0.0, periState.mAlt);
-      const periDays = periState.t / SEC_PER_DAY;
-      const vRelPeri = periState.mRelSpd;
 
-      // Optional LOI circularization delta-v at pericynthion
-      const dvLoi = status === "LUNAR IMPACT"
-        ? null
-        : vRelPeri - Math.sqrt(MU_MOON / (R_MOON + periAltKm));
+      if (outcome === 'LUNAR_IMPACT') {
+        minMoonAlt = 0.0;
+        periIdx = N - 1;
+      }
 
-      const endState = states[states.length - 1];
-      const totalDays = endState.t / SEC_PER_DAY;
-      const terminalSpeed = status === "LUNAR IMPACT" ? endState.mRelSpd : endState.spd;
+      const peri = samples[periIdx];
+      const dvLoi = Math.max(0, peri.vRel - Math.sqrt(MU_MOON / (R_MOON + minMoonAlt)));
+      const last = samples[N - 1];
 
       return {
-        states,
+        params: { ...params },
+        th0,
+        samples,
         periIdx,
-        theta0,
+        outcome,
+        steps,
         metrics: {
-          leo_alt_km,
-          v_leo,
-          dv_hohmann,
-          dv_tli_kms,
-          periAltKm,
-          periDays,
-          vRelPeri,
+          dvHohmann,
+          dvTli: params.dv,
+          periAltKm: minMoonAlt,
+          periDays: peri.t / 86400,
           dvLoi,
-          status,
-          totalDays,
-          terminalSpeed
+          missionDays: totalT / 86400,
+          endSpeed: outcome === 'LUNAR_IMPACT' ? last.vRel : last.spd,
         }
       };
     }
 
     // =========================================================================
-    // 3. PROCEDURAL HIGH-RES TEXTURES (EARTH & MOON)
+    // 3. FAST DETERMINISTIC 2D VALUE NOISE & PROCEDURAL PHOTOREALISTIC TEXTURES
     // =========================================================================
-    function createEarthTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
+    function makeNoise2D(seed) {
+      const perm = new Uint8Array(512);
+      const vals = new Float32Array(256);
+      let s = seed;
+      const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      for (let i = 0; i < 256; i++) { perm[i] = i; vals[i] = rand(); }
+      for (let i = 255; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
+      }
+      for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
 
-      // Deep ocean base gradient
-      const grad = ctx.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, '#1e3a5f');
-      grad.addColorStop(0.2, '#0b2545');
-      grad.addColorStop(0.5, '#0a315c');
-      grad.addColorStop(0.8, '#0b2545');
-      grad.addColorStop(1, '#1e3a5f');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1024, 512);
+      const smooth = (t) => t * t * (3 - 2 * t);
+      const hash = (x, y) => vals[perm[(perm[x & 255] + (y & 255)) & 255]];
 
-      // Stylized procedural continents using deterministic trigonometric blobs
-      const imgData = ctx.getImageData(0, 0, 1024, 512);
-      const data = imgData.data;
+      return function fbm(x, y, octaves = 4) {
+        let sum = 0, amp = 0.5, freq = 1, norm = 0;
+        for (let o = 0; o < octaves; o++) {
+          const fx = x * freq, fy = y * freq;
+          const x0 = Math.floor(fx), y0 = Math.floor(fy);
+          const tx = smooth(fx - x0), ty = smooth(fy - y0);
+          const a = hash(x0, y0), b = hash(x0 + 1, y0);
+          const c = hash(x0, y0 + 1), d = hash(x0 + 1, y0 + 1);
+          const v = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+          sum += v * amp;
+          norm += amp;
+          amp *= 0.5;
+          freq *= 2.02;
+        }
+        return sum / norm;
+      };
+    }
 
-      for (let y = 0; y < 512; y++) {
-        const lat = (y / 512 - 0.5) * Math.PI;
+    function buildEarthMaps() {
+      const W = 1024, H = 512;
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = W; maskCanvas.height = H;
+      const mctx = maskCanvas.getContext('2d');
+      mctx.fillStyle = '#000';
+      mctx.fillRect(0, 0, W, H);
+
+      // Approximate real world continent polygons (lon -180..180, lat 90..-90)
+      const continents = [
+        // North America
+        [[-168,66],[-140,70],[-112,69],[-94,63],[-80,62],[-64,58],[-55,48],[-67,44],[-75,36],[-81,25],[-84,30],[-90,29],[-97,26],[-97,18],[-87,21],[-83,10],[-78,8],[-86,12],[-105,20],[-115,32],[-124,40],[-124,49],[-136,58],[-152,60],[-165,61]],
+        // Greenland
+        [[-44,60],[-52,68],[-66,76],[-48,82],[-22,82],[-18,74],[-25,67],[-38,63]],
+        // South America
+        [[-78,9],[-72,11],[-62,10],[-50,2],[-35,-6],[-38,-14],[-41,-22],[-52,-33],[-65,-42],[-68,-54],[-74,-52],[-73,-40],[-71,-20],[-81,-5],[-79,3]],
+        // Europe
+        [[-10,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[10,58],[5,61],[14,68],[28,71],[42,67],[58,68],[60,55],[46,48],[40,44],[28,41],[24,37],[18,40],[12,44],[5,43],[-5,36]],
+        // UK & Ireland
+        [[-6,50],[-5,58],[0,58],[2,52],[-2,50]],
+        // Africa
+        [[-17,15],[-14,26],[-6,36],[10,37],[16,32],[25,31],[33,31],[43,12],[51,11],[41,-2],[40,-15],[34,-26],[28,-33],[18,-34],[14,-22],[12,-6],[9,4],[-5,5],[-15,11]],
+        // Madagascar
+        [[44,-25],[47,-25],[50,-14],[48,-12],[44,-18]],
+        // Asia
+        [[28,41],[40,42],[50,40],[60,55],[62,70],[85,74],[112,74],[140,72],[170,66],[162,56],[142,52],[135,44],[128,36],[122,38],[121,28],[110,20],[108,12],[103,2],[99,8],[96,17],[88,22],[80,8],[72,21],[66,25],[56,26],[50,29],[44,13],[36,28],[34,36]],
+        // Japan
+        [[130,32],[135,34],[141,38],[145,44],[141,45],[138,39],[131,34]],
+        // Indonesia / Borneo / Sumatra
+        [[96,5],[105,-6],[102,-2],[98,2]],
+        [[109,-3],[117,-3],[118,5],[113,3]],
+        [[131,-2],[146,-9],[141,-4],[133,-1]],
+        // Australia
+        [[114,-22],[122,-17],[131,-12],[136,-15],[142,-11],[146,-19],[153,-28],[150,-37],[140,-38],[135,-34],[128,-32],[115,-34],[113,-26]],
+        // New Zealand
+        [[167,-46],[172,-43],[178,-37],[174,-36],[170,-42]],
+        // Antarctica
+        [[-180,-73],[-140,-75],[-100,-73],[-60,-65],[-30,-72],[10,-70],[60,-68],[110,-66],[155,-71],[180,-74],[180,-90],[-180,-90]]
+      ];
+
+      const toXY = (lon, lat) => [((lon + 180) / 360) * W, ((90 - lat) / 180) * H];
+      mctx.fillStyle = '#ffffff';
+      mctx.filter = 'blur(3px)';
+      for (const poly of continents) {
+        mctx.beginPath();
+        poly.forEach(([lon, lat], idx) => {
+          const [x, y] = toXY(lon, lat);
+          if (idx === 0) mctx.moveTo(x, y); else mctx.lineTo(x, y);
+        });
+        mctx.closePath();
+        mctx.fill();
+      }
+      mctx.filter = 'none';
+      const maskData = mctx.getImageData(0, 0, W, H).data;
+
+      const dayCanvas = document.createElement('canvas');
+      dayCanvas.width = W; dayCanvas.height = H;
+      const dctx = dayCanvas.getContext('2d');
+      const dayImg = dctx.createImageData(W, H);
+
+      const specCanvas = document.createElement('canvas');
+      specCanvas.width = W; specCanvas.height = H;
+      const sctx = specCanvas.getContext('2d');
+      const specImg = sctx.createImageData(W, H);
+
+      const nightCanvas = document.createElement('canvas');
+      nightCanvas.width = W; nightCanvas.height = H;
+      const nctx = nightCanvas.getContext('2d');
+      const nightImg = nctx.createImageData(W, H);
+
+      const noise1 = makeNoise2D(101);
+      const noise2 = makeNoise2D(404);
+      const noiseCity = makeNoise2D(909);
+
+      // Major populated hubs for realistic night lights (lon, lat, radiusDeg, intensity)
+      const hubs = [
+        [-74,40,9,1.0],[-87,41,8,0.85],[-118,34,7,0.95],[-122,37,5,0.8],[-95,30,7,0.75],[-99,19,5,0.8],
+        [-46,-23,7,0.85],[-58,-34,5,0.7],
+        [2,48,11,1.0],[12,44,8,0.95],[-3,40,6,0.8],[37,55,7,0.8],[31,30,5,0.95],[29,41,6,0.8],
+        [77,28,11,1.0],[73,19,8,0.9],[88,22,7,0.85],[116,39,11,1.0],[121,31,10,1.0],[114,22,8,0.95],
+        [139,35,7,1.0],[127,37,5,0.9],[106,-6,5,0.75],[151,-33,5,0.7],[28,-26,5,0.65],[3,6,5,0.65]
+      ];
+
+      for (let y = 0; y < H; y++) {
+        const lat = 90 - (y / H) * 180;
         const absLat = Math.abs(lat);
-        for (let x = 0; x < 1024; x++) {
-          const lon = (x / 1024) * Math.PI * 2;
-          const idx = (y * 1024 + x) * 4;
+        for (let x = 0; x < W; x++) {
+          const lon = (x / W) * 360 - 180;
+          const idx = (y * W + x) * 4;
 
-          // Multi-octave pseudo-noise for continents
-          const n =
-            Math.sin(lon * 2.0 + 0.5) * Math.cos(lat * 2.2) * 0.45 +
-            Math.sin(lon * 4.0 - 1.2 + Math.cos(lat * 3.0)) * 0.28 +
-            Math.cos(lon * 7.0 + lat * 5.0) * 0.16 +
-            Math.sin(lon * 13.0 - lat * 9.0) * 0.08;
+          // Seamless horizontal wrapping via cylindrical sampling approximation
+          const u = x / W, v = y / H;
+          const nCoast = noise1(u * 14, v * 7, 4);
+          const nDetail = noise2(u * 28, v * 14, 4);
+          const baseMask = maskData[idx] / 255;
 
-          if (absLat > 1.28 + n * 0.14) {
-            // Polar ice caps
-            data[idx] = 226;
-            data[idx + 1] = 236;
-            data[idx + 2] = 246;
-          } else if (n > 0.16) {
-            // Landmass (lush green to arid tan)
-            const desert = Math.max(0, 1 - Math.abs(absLat - 0.42) * 3.2);
-            const elev = Math.min(1, (n - 0.16) * 2.5);
-            data[idx] = Math.floor(38 + desert * 115 + elev * 45);
-            data[idx + 1] = Math.floor(96 + desert * 58 + elev * 32);
-            data[idx + 2] = Math.floor(52 + desert * 25 + elev * 18);
-          } else if (n > 0.11) {
-            // Shallow coastal shelf
-            data[idx] = 16;
-            data[idx + 1] = 78;
-            data[idx + 2] = 128;
+          // Perturb coastline cleanly
+          const landVal = baseMask + (nCoast - 0.5) * 0.48 + (nDetail - 0.5) * 0.14;
+          const isIceCap = absLat > 78 + (nCoast - 0.5) * 6;
+          const isLand = landVal > 0.47 || isIceCap;
+
+          let r, g, b, oceanSpec = 0, elev = 0;
+
+          if (!isLand) {
+            // Deep bathymetric ocean + shallow coastal turquoise shelf
+            const shelf = Math.max(0, Math.min(1, (landVal - 0.25) / 0.22));
+            const depthNoise = nDetail * 0.18;
+            r = 6  + shelf * 18 + depthNoise * 10;
+            g = 22 + shelf * 54 + depthNoise * 16;
+            b = 54 + shelf * 68 + depthNoise * 22;
+            oceanSpec = 235;
+          } else if (isIceCap || (absLat > 68 && nDetail > 0.42)) {
+            const ice = 225 + nDetail * 26;
+            r = ice; g = ice + 3; b = Math.min(255, ice + 8);
+            elev = 0.45;
+          } else {
+            // Biome blend: desert belt around 16-34 deg, lush tropics near equator, temperate/boreal higher
+            const aridBelt = Math.exp(-Math.pow((absLat - 24) / 11, 2));
+            const isSaharaArabia = (lon > -16 && lon < 65 && lat > 12 && lat < 35) ? 0.42 : 0;
+            const isOutback = (lon > 114 && lon < 146 && lat < -18 && lat > -32) ? 0.35 : 0;
+            const isGobi = (lon > 75 && lon < 112 && lat > 36 && lat < 48) ? 0.32 : 0;
+            const aridity = Math.min(1, aridBelt * 0.55 + isSaharaArabia + isOutback + isGobi + (nCoast - 0.5) * 0.45);
+            const mountain = Math.max(0, (landVal - 0.68) * 2.4 + (nDetail - 0.55) * 0.8);
+            elev = Math.min(1, 0.2 + mountain * 0.8);
+
+            // Forest/grass base
+            let lr = 34 + nDetail * 24;
+            let lg = 76 + nDetail * 38;
+            let lb = 36 + nDetail * 14;
+
+            // Blend desert tan/ochre
+            const dMix = Math.max(0, Math.min(1, (aridity - 0.35) * 1.9));
+            lr = lr * (1 - dMix) + (176 + nDetail * 30) * dMix;
+            lg = lg * (1 - dMix) + (152 + nDetail * 24) * dMix;
+            lb = lb * (1 - dMix) + (108 + nDetail * 18) * dMix;
+
+            // Alpine rock & snow peaks
+            if (mountain > 0.35) {
+              const mMix = Math.min(1, (mountain - 0.35) * 1.6);
+              const snow = mountain > 0.72 ? 232 : 128;
+              lr = lr * (1 - mMix) + snow * mMix;
+              lg = lg * (1 - mMix) + snow * mMix;
+              lb = lb * (1 - mMix) + (snow + 5) * mMix;
+            }
+            r = lr; g = lg; b = lb;
           }
+
+          dayImg.data[idx]     = Math.max(0, Math.min(255, r));
+          dayImg.data[idx + 1] = Math.max(0, Math.min(255, g));
+          dayImg.data[idx + 2] = Math.max(0, Math.min(255, b));
+          dayImg.data[idx + 3] = 255;
+
+          specImg.data[idx]     = oceanSpec; // R = ocean specular mask
+          specImg.data[idx + 1] = Math.floor(elev * 255); // G = terrain elevation
+          specImg.data[idx + 2] = 0;
+          specImg.data[idx + 3] = 255;
+
+          // Night city lights on habitable land
+          let cityGlow = 0;
+          if (isLand && !isIceCap && absLat < 64) {
+            const cn = noiseCity(u * 48, v * 24, 3);
+            for (let hIdx = 0; hIdx < hubs.length; hIdx++) {
+              const [hlon, hlat, hrad, hint] = hubs[hIdx];
+              const dl = (lon - hlon) * 0.75;
+              const da = lat - hlat;
+              const dist2 = dl * dl + da * da;
+              if (dist2 < hrad * hrad * 2.4) {
+                const falloff = Math.exp(-dist2 / (hrad * hrad * 0.55));
+                cityGlow += falloff * hint;
+              }
+            }
+            // Add coastal settlement scatter
+            if (landVal < 0.58 && cn > 0.58) cityGlow += (cn - 0.58) * 1.1;
+            cityGlow *= Math.max(0, (cn - 0.36) * 2.1);
+            cityGlow = Math.min(1, cityGlow);
+          }
+
+          nightImg.data[idx]     = Math.floor(cityGlow * 255);
+          nightImg.data[idx + 1] = Math.floor(cityGlow * 198);
+          nightImg.data[idx + 2] = Math.floor(cityGlow * 105);
+          nightImg.data[idx + 3] = 255;
         }
       }
-      ctx.putImageData(imgData, 0, 0);
 
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.needsUpdate = true;
+      dctx.putImageData(dayImg, 0, 0);
+      sctx.putImageData(specImg, 0, 0);
+      nctx.putImageData(nightImg, 0, 0);
+
+      // Cloud Layer Canvas
+      const cloudCanvas = document.createElement('canvas');
+      cloudCanvas.width = W; cloudCanvas.height = H;
+      const cctx = cloudCanvas.getContext('2d');
+      const cloudImg = cctx.createImageData(W, H);
+      const noiseCloud = makeNoise2D(777);
+      for (let y = 0; y < H; y++) {
+        const v = y / H;
+        const latFactor = 0.75 + 0.35 * Math.sin(v * Math.PI * 3.0);
+        for (let x = 0; x < W; x++) {
+          const u = x / W;
+          const warp = noiseCloud(u * 6, v * 4, 3) * 0.25;
+          const cVal = noiseCloud(u * 12 + warp, v * 8 - warp * 0.6, 4) * latFactor;
+          const alpha = Math.max(0, Math.min(1, (cVal - 0.44) * 2.8));
+          const idx = (y * W + x) * 4;
+          cloudImg.data[idx]     = 245;
+          cloudImg.data[idx + 1] = 249;
+          cloudImg.data[idx + 2] = 255;
+          cloudImg.data[idx + 3] = Math.floor(alpha * 225);
+        }
+      }
+      cctx.putImageData(cloudImg, 0, 0);
+
+      const mkTex = (canvas, srgb = true) => {
+        const t = new THREE.CanvasTexture(canvas);
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.ClampToEdgeWrapping;
+        t.anisotropy = 8;
+        return t;
+      };
+
+      return {
+        dayTex: mkTex(dayCanvas, true),
+        specTex: mkTex(specCanvas, false),
+        nightTex: mkTex(nightCanvas, true),
+        cloudTex: mkTex(cloudCanvas, true),
+      };
+    }
+
+    function buildMoonMaps() {
+      const W = 1024, H = 512;
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = W; colCanvas.height = H;
+      const ctx = colCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = W; bumpCanvas.height = H;
+      const bctx = bumpCanvas.getContext('2d');
+
+      const noiseM = makeNoise2D(2026);
+      const colImg = ctx.createImageData(W, H);
+      const bmpImg = bctx.createImageData(W, H);
+
+      for (let y = 0; y < H; y++) {
+        const v = y / H;
+        for (let x = 0; x < W; x++) {
+          const u = x / W;
+          const base = noiseM(u * 10, v * 5, 4);
+          const fine = noiseM(u * 38, v * 19, 3);
+          const regolith = 132 + (base - 0.5) * 62 + (fine - 0.5) * 34;
+          const idx = (y * W + x) * 4;
+          colImg.data[idx]     = Math.max(45, Math.min(225, regolith));
+          colImg.data[idx + 1] = Math.max(45, Math.min(223, regolith - 1));
+          colImg.data[idx + 2] = Math.max(45, Math.min(220, regolith - 3));
+          colImg.data[idx + 3] = 255;
+
+          const bh = Math.max(0, Math.min(255, 128 + (base - 0.5) * 90 + (fine - 0.5) * 70));
+          bmpImg.data[idx] = bmpImg.data[idx + 1] = bmpImg.data[idx + 2] = bh;
+          bmpImg.data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(colImg, 0, 0);
+      bctx.putImageData(bmpImg, 0, 0);
+
+      // Dark basaltic Lunar Maria (Oceanus Procellarum, Mare Imbrium, Serenitatis, Tranquillitatis, etc.)
+      let s = 31415;
+      const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      const maria = [
+        [360, 210, 95], [430, 175, 65], [510, 195, 58], [560, 240, 62],
+        [490, 265, 50], [620, 225, 44], [310, 275, 55], [220, 230, 42]
+      ];
+      for (const [mx, my, mr] of maria) {
+        for (let k = 0; k < 5; k++) {
+          const ox = mx + (rand() - 0.5) * mr * 0.7;
+          const oy = my + (rand() - 0.5) * mr * 0.5;
+          const rad = mr * (0.55 + rand() * 0.55);
+          const g = ctx.createRadialGradient(ox, oy, rad * 0.15, ox, oy, rad);
+          g.addColorStop(0, 'rgba(54, 58, 66, 0.78)');
+          g.addColorStop(0.7, 'rgba(64, 68, 76, 0.45)');
+          g.addColorStop(1, 'rgba(64, 68, 76, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(ox, oy, rad, 0, Math.PI * 2); ctx.fill();
+
+          const bg = bctx.createRadialGradient(ox, oy, rad * 0.2, ox, oy, rad);
+          bg.addColorStop(0, 'rgba(85, 85, 85, 0.55)');
+          bg.addColorStop(1, 'rgba(128, 128, 128, 0)');
+          bctx.fillStyle = bg;
+          bctx.beginPath(); bctx.arc(ox, oy, rad, 0, Math.PI * 2); bctx.fill();
+        }
+      }
+
+      // Bright ejecta ray craters (Tycho & Copernicus inspired)
+      const rayCraters = [[470, 385, 13, 120], [395, 220, 11, 90], [740, 195, 10, 80]];
+      for (const [cx, cy, cr, rayLen] of rayCraters) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + (rand() - 0.5) * 0.2;
+          const len = rayLen * (0.5 + rand() * 0.75);
+          const grad = ctx.createLinearGradient(0, 0, Math.cos(ang) * len, Math.sin(ang) * len);
+          grad.addColorStop(0, 'rgba(232, 234, 238, 0.48)');
+          grad.addColorStop(1, 'rgba(232, 234, 238, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.5 + rand() * 3.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Layered multi-scale craters (color + height bump)
+      for (let i = 0; i < 480; i++) {
+        const x = rand() * W;
+        const y = 18 + rand() * (H - 36);
+        const r = Math.pow(rand(), 3.2) * 24 + 1.4;
+
+        // Crater depression
+        const cg = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+        cg.addColorStop(0, 'rgba(72, 75, 82, 0.45)');
+        cg.addColorStop(0.75, 'rgba(60, 64, 70, 0.55)');
+        cg.addColorStop(0.92, 'rgba(215, 218, 222, 0.45)');
+        cg.addColorStop(1, 'rgba(180, 184, 190, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+
+        // Bump map depression + bright rim
+        const bg = bctx.createRadialGradient(x, y, r * 0.1, x, y, r * 1.15);
+        bg.addColorStop(0, 'rgba(52, 52, 52, 0.72)');
+        bg.addColorStop(0.72, 'rgba(40, 40, 40, 0.75)');
+        bg.addColorStop(0.88, 'rgba(238, 238, 238, 0.78)');
+        bg.addColorStop(1, 'rgba(128, 128, 128, 0)');
+        bctx.fillStyle = bg;
+        bctx.beginPath(); bctx.arc(x, y, r * 1.15, 0, Math.PI * 2); bctx.fill();
+
+        // Central peak on larger craters
+        if (r > 10) {
+          bctx.fillStyle = 'rgba(220, 220, 220, 0.65)';
+          bctx.beginPath(); bctx.arc(x, y, r * 0.16, 0, Math.PI * 2); bctx.fill();
+        }
+      }
+
+      const colorTex = new THREE.CanvasTexture(colCanvas);
+      colorTex.colorSpace = THREE.SRGBColorSpace;
+      colorTex.anisotropy = 8;
+
+      const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+      bumpTex.anisotropy = 8;
+      return { colorTex, bumpTex };
+    }
+
+    function buildMilkyWayTexture() {
+      const W = 1024, H = 512;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#02040a';
+      ctx.fillRect(0, 0, W, H);
+
+      const noiseG = makeNoise2D(8080);
+      const img = ctx.getImageData(0, 0, W, H);
+
+      for (let y = 0; y < H; y++) {
+        const v = y / H;
+        for (let x = 0; x < W; x++) {
+          const u = x / W;
+          // Tilted galactic plane band
+          const bandCenter = 0.5 + 0.24 * Math.sin(u * Math.PI * 2 + 0.6);
+          const distBand = Math.abs(v - bandCenter);
+          const band = Math.exp(-Math.pow(distBand / 0.11, 2));
+          const n1 = noiseG(u * 10, v * 5, 4);
+          const dust = noiseG(u * 22 + 3, v * 11, 3);
+          const core = Math.exp(-Math.pow((u - 0.62) / 0.16, 2)) * band;
+
+          const glow = band * Math.max(0, n1 - 0.25) * (1.15 - dust * 0.65);
+          const idx = (y * W + x) * 4;
+          img.data[idx]     = Math.min(255, Math.floor(3  + glow * 34 + core * 36));
+          img.data[idx + 1] = Math.min(255, Math.floor(6  + glow * 42 + core * 28));
+          img.data[idx + 2] = Math.min(255, Math.floor(14 + glow * 68 + core * 22));
+          img.data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
 
-    function createCloudTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 512, 256);
-
-      for (let i = 0; i < 240; i++) {
-        const x = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 512;
-        const y = (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * 256;
-        const r = 10 + (i % 28);
-        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
-        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(x, y, r * 1.8, r * 0.7, 0.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.needsUpdate = true;
+    function buildSunCoronaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
+      g.addColorStop(0.0,  'rgba(255, 255, 255, 1.0)');
+      g.addColorStop(0.14, 'rgba(255, 245, 220, 0.92)');
+      g.addColorStop(0.32, 'rgba(255, 200, 130, 0.35)');
+      g.addColorStop(0.62, 'rgba(140, 185, 255, 0.08)');
+      g.addColorStop(1.0,  'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
 
-    function createMoonTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-
-      // Base lunar regolith
-      ctx.fillStyle = '#9ca3af';
-      ctx.fillRect(0, 0, 512, 256);
-
-      // Dark lunar maria patches
-      for (let i = 0; i < 18; i++) {
-        const x = ((Math.sin(i * 19.13) * 43758.5) % 1 + 1) % 1 * 512;
-        const y = 40 + ((Math.sin(i * 41.7) * 43758.5) % 1 + 1) % 1 * 176;
-        const r = 24 + (i % 38);
-        const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
-        grad.addColorStop(0, 'rgba(55, 65, 81, 0.55)');
-        grad.addColorStop(1, 'rgba(55, 65, 81, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
+    function buildSolarPanelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c2461';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= 256; x += 16) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 64); ctx.stroke();
       }
-
-      // Rimmed impact craters
-      for (let i = 0; i < 160; i++) {
-        const x = ((Math.sin(i * 91.7) * 43758.5) % 1 + 1) % 1 * 512;
-        const y = ((Math.sin(i * 33.1) * 43758.5) % 1 + 1) % 1 * 256;
-        const r = 1.5 + (i % 9);
-        ctx.fillStyle = 'rgba(65, 72, 84, 0.5)';
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
+      for (let y = 0; y <= 64; y += 16) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
       }
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.needsUpdate = true;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, 253, 61);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
 
     // =========================================================================
-    // 4. THREE.JS 3D SCENE SETUP
+    // 4. THREE.JS SCENE, POST-PROCESSING & PHOTOREALISTIC OBJECTS
     // =========================================================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x04070e);
+    scene.background = new THREE.Color(0x02040a);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 2000);
-    camera.position.set(18, 36, 46);
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.01, 3000);
+    camera.position.set(16, 33, 44);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     container.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.42, // subtle cinematic bloom strength
+      0.55, // radius
+      0.74  // threshold so only Sun, city lights, plumes & accents bloom
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 0.6;
-    controls.maxDistance = 350;
-    controls.target.set(16, 0, -10);
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 0.25;
+    controls.maxDistance = 320;
+    controls.target.set(15, 0, -4);
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0x334155, 0.75);
-    scene.add(ambientLight);
-
-    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
-    sunLight.position.set(80, 40, 60);
+    // Physically aligned space lighting
+    scene.add(new THREE.AmbientLight(0x1e293b, 0.28));
+    const sunLight = new THREE.DirectionalLight(0xfff7ea, 3.2);
+    sunLight.position.copy(SUN_DIR).multiplyScalar(200);
     scene.add(sunLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.35);
-    rimLight.position.set(-60, -20, -50);
-    scene.add(rimLight);
+    // Subtle bluish Earthshine bounce light illuminating the Moon's night side slightly
+    const earthshineLight = new THREE.PointLight(0x60a5fa, 0.35, 120, 0.6);
+    earthshineLight.position.set(0, 0, 0);
+    scene.add(earthshineLight);
 
-    // Multi-layered 3D Starfield
-    function createStarfield() {
-      const starGeo = new THREE.BufferGeometry();
-      const starCount = 2800;
-      const positions = new Float32Array(starCount * 3);
-      const colors = new Float32Array(starCount * 3);
-      for (let i = 0; i < starCount; i++) {
-        const r = 220 + Math.random() * 450;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-        positions[i * 3 + 1] = r * Math.cos(phi);
-        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-        const tint = Math.random();
-        if (tint < 0.2) {
-          colors[i * 3] = 0.7; colors[i * 3 + 1] = 0.85; colors[i * 3 + 2] = 1.0;
-        } else if (tint < 0.35) {
-          colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.92; colors[i * 3 + 2] = 0.78;
-        } else {
-          colors[i * 3] = 0.92; colors[i * 3 + 1] = 0.95; colors[i * 3 + 2] = 1.0;
-        }
-      }
-      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      const starMat = new THREE.PointsMaterial({
-        size: 1.1,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.85,
-        sizeAttenuation: true
-      });
-      return new THREE.Points(starGeo, starMat);
-    }
-    scene.add(createStarfield());
-
-    // Subtle Ecliptic Reference Grid
-    const gridHelper = new THREE.PolarGridHelper(48, 12, 6, 96, 0x1e293b, 0x0f172a);
-    gridHelper.position.y = -0.02;
-    scene.add(gridHelper);
-
-    // Earth Group (Surface + Clouds + Fresnel Atmosphere Halo)
-    const earthGroup = new THREE.Group();
-    const earthGeo = new THREE.SphereGeometry(1, 48, 48);
-    const earthMat = new THREE.MeshPhongMaterial({
-      map: createEarthTexture(),
-      specular: new THREE.Color(0x224466),
-      shininess: 18
-    });
-    const earthMesh = new THREE.Mesh(earthGeo, earthMat);
-    earthGroup.add(earthMesh);
-
-    const cloudMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1.018, 40, 40),
-      new THREE.MeshPhongMaterial({
-        map: createCloudTexture(),
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false
-      })
+    // Deep Space Milky Way Skybox
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(1100, 48, 32),
+      new THREE.MeshBasicMaterial({ map: buildMilkyWayTexture(), side: THREE.BackSide, depthWrite: false })
     );
-    earthGroup.add(cloudMesh);
+    scene.add(skyDome);
 
-    // Atmospheric Fresnel Glow Shader
-    const atmoMat = new THREE.ShaderMaterial({
+    // Spectral Starfield (6,500 realistic star temperatures)
+    {
+      const count = 6500;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const sz  = new Float32Array(count);
+      const palette = [
+        [0.68, 0.82, 1.00], // O/B blue-white
+        [0.90, 0.94, 1.00], // A white
+        [1.00, 0.97, 0.88], // F/G yellow-white
+        [1.00, 0.84, 0.64], // K warm orange
+        [1.00, 0.70, 0.56], // M soft red
+      ];
+      for (let i = 0; i < count; i++) {
+        const r = 460 + Math.random() * 520;
+        const u = Math.random() * 2 - 1;
+        const phi = Math.random() * Math.PI * 2;
+        const sq = Math.sqrt(1 - u * u);
+        pos[i*3]   = r * sq * Math.cos(phi);
+        pos[i*3+1] = r * u;
+        pos[i*3+2] = r * sq * Math.sin(phi);
+        const p = palette[Math.floor(Math.pow(Math.random(), 1.35) * palette.length)];
+        const br = 0.45 + Math.pow(Math.random(), 2.2) * 0.75;
+        col[i*3] = p[0] * br; col[i*3+1] = p[1] * br; col[i*3+2] = p[2] * br;
+        sz[i] = 1.0 + Math.pow(Math.random(), 4.5) * 4.2;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      const starMat = new THREE.ShaderMaterial({
+        uniforms: { uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) } },
+        vertexShader: `
+          attribute float aSize;
+          varying vec3 vColor;
+          uniform float uPixelRatio;
+          void main() {
+            vColor = color;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = aSize * uPixelRatio;
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float a = pow(1.0 - d * 2.0, 1.8);
+            gl_FragColor = vec4(vColor, a);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        vertexColors: true,
+        blending: THREE.AdditiveBlending,
+      });
+      scene.add(new THREE.Points(g, starMat));
+    }
+
+    // Blazing Distant Sun + Volumetric Corona
+    const sunGroup = new THREE.Group();
+    sunGroup.position.copy(SUN_DIR).multiplyScalar(780);
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(14, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff8e7 })
+    );
+    const coronaTex = buildSunCoronaTexture();
+    const sunCorona1 = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: coronaTex, color: 0xffeed0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    sunCorona1.scale.set(175, 175, 1);
+    const sunCorona2 = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: coronaTex, color: 0x7dd3fc, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    sunCorona2.scale.set(320, 320, 1);
+    sunGroup.add(sunCore, sunCorona1, sunCorona2);
+    scene.add(sunGroup);
+
+    // Subtle Ecliptic Polar Grid (off by default for cleaner photorealism)
+    const polarGrid = new THREE.PolarGridHelper(44, 12, 6, 96, 0x1e293b, 0x0f172a);
+    polarGrid.position.y = -0.02;
+    polarGrid.visible = false;
+    scene.add(polarGrid);
+
+    // =========================================================================
+    // PHOTOREALISTIC EARTH (Day/Night + City Lights + Ocean Glint + Rayleigh Atmosphere)
+    // =========================================================================
+    const earthMaps = buildEarthMaps();
+    const earthGroup = new THREE.Group();
+
+    const earthUniforms = {
+      uDayTex:     { value: earthMaps.dayTex },
+      uSpecTex:    { value: earthMaps.specTex },
+      uNightTex:   { value: earthMaps.nightTex },
+      uCloudTex:   { value: earthMaps.cloudTex },
+      uSunDir:     { value: SUN_DIR.clone() },
+      uCloudShift: { value: 0.0 },
+    };
+
+    const earthShaderMat = new THREE.ShaderMaterial({
+      uniforms: earthUniforms,
       vertexShader: `
-        varying vec3 vNormal;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
         void main() {
-          vNormal = normalize(normalMatrix * normal);
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(vec3(modelMatrix * vec4(normal, 0.0)));
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uDayTex;
+        uniform sampler2D uSpecTex;
+        uniform sampler2D uNightTex;
+        uniform sampler2D uCloudTex;
+        uniform vec3 uSunDir;
+        uniform float uCloudShift;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          vec3 L = normalize(uSunDir);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float NdotL = dot(N, L);
+
+          vec3 dayCol   = texture2D(uDayTex, vUv).rgb;
+          vec3 specSample = texture2D(uSpecTex, vUv).rgb;
+          float oceanMask = specSample.r;
+          vec3 nightCol = texture2D(uNightTex, vUv).rgb;
+          float cloudA  = texture2D(uCloudTex, vec2(vUv.x + uCloudShift, vUv.y)).a;
+
+          // Day diffuse illumination + subtle cloud shadow
+          float diffuse = max(NdotL, 0.0);
+          vec3 litDay = dayCol * (0.04 + diffuse * 1.18) * (1.0 - cloudA * 0.24);
+
+          // Blinn-Phong specular sunlight glint on oceans
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), 46.0) * oceanMask * smoothstep(0.0, 0.25, NdotL) * (1.0 - cloudA * 0.75);
+          litDay += vec3(0.95, 0.92, 0.85) * spec * 0.78;
+
+          // Warm orange/crimson Rayleigh sunset scattering along the terminator
+          float twilight = exp(-pow((NdotL - 0.01) / 0.12, 2.0));
+          litDay += vec3(0.88, 0.34, 0.11) * twilight * 0.22;
+
+          // Night side + warm golden city lights (dimmed under cloud decks)
+          float nightFactor = smoothstep(0.08, -0.18, NdotL);
+          vec3 nightSide = dayCol * 0.018 + nightCol * nightFactor * (1.0 - cloudA * 0.55) * 1.55;
+
+          float dayBlend = smoothstep(-0.14, 0.18, NdotL);
+          vec3 color = mix(nightSide, litDay, dayBlend);
+
+          // Subtle Rayleigh blue atmospheric scatter on the lit limb
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+          color += vec3(0.20, 0.56, 1.0) * fresnel * (0.14 + 0.55 * smoothstep(-0.2, 0.45, NdotL));
+
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `
+    });
+
+    const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 64), earthShaderMat);
+
+    // Animated Day/Night Cloud Shell
+    const cloudMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uCloudTex: { value: earthMaps.cloudTex },
+        uSunDir:   { value: SUN_DIR.clone() },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vWorldNormal = normalize(vec3(modelMatrix * vec4(normal, 0.0)));
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
-        varying vec3 vNormal;
+        uniform sampler2D uCloudTex;
+        uniform vec3 uSunDir;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
         void main() {
-          float intensity = pow(0.68 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
-          gl_FragColor = vec4(0.22, 0.74, 0.97, 1.0) * intensity * 1.1;
+          vec4 c = texture2D(uCloudTex, vUv);
+          float NdotL = dot(normalize(vWorldNormal), normalize(uSunDir));
+          float light = smoothstep(-0.18, 0.25, NdotL);
+          float twilight = exp(-pow((NdotL - 0.0) / 0.12, 2.0));
+          vec3 col = mix(vec3(0.03, 0.05, 0.10), vec3(0.98, 0.99, 1.0), light);
+          col += vec3(0.85, 0.38, 0.18) * twilight * 0.26;
+          gl_FragColor = vec4(col, c.a * 0.85);
         }
       `,
-      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(1.013, 56, 56), cloudMat);
+
+    // Volumetric Rayleigh Fresnel Atmosphere Halo
+    const atmoMat = new THREE.ShaderMaterial({
+      uniforms: { uSunDir: { value: SUN_DIR.clone() } },
+      vertexShader: `
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(vec3(modelMatrix * vec4(normal, 0.0)));
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vWorldNormal);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+          float rim = pow(clamp(0.72 + dot(N, V), 0.0, 1.0), 3.6);
+          float sunSide = smoothstep(-0.35, 0.55, dot(N, L));
+          vec3 col = mix(vec3(0.10, 0.35, 0.95), vec3(0.35, 0.78, 1.0), sunSide);
+          gl_FragColor = vec4(col, rim * (0.08 + 0.88 * sunSide));
+        }
+      `,
       side: THREE.BackSide,
       transparent: true,
-      depthWrite: false
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
-    const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(1.14, 40, 40), atmoMat);
-    earthGroup.add(atmoMesh);
+    const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(1.11, 56, 56), atmoMat);
+
+    earthGroup.add(earthMesh, cloudMesh, atmoMesh);
+    earthGroup.rotation.z = 23.4 * Math.PI / 180;
     scene.add(earthGroup);
 
-    // Moon Mesh
+    // LEO Parking Orbit Reference Ring
+    const leoRingPts = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      leoRingPts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
+    }
+    const leoRing = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(leoRingPts),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32 })
+    );
+    scene.add(leoRing);
+
+    // =========================================================================
+    // PHOTOREALISTIC CRATERED MOON + SPHERE OF INFLUENCE (SOI)
+    // =========================================================================
+    const moonMaps = buildMoonMaps();
+    const moonGroup = new THREE.Group();
     const moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 36, 36),
-      new THREE.MeshPhongMaterial({
-        map: createMoonTexture(),
-        shininess: 4
+      new THREE.SphereGeometry(1, 56, 56),
+      new THREE.MeshStandardMaterial({
+        map: moonMaps.colorTex,
+        bumpMap: moonMaps.bumpTex,
+        bumpScale: 0.04,
+        roughness: 0.96,
+        metalness: 0.0,
       })
     );
-    scene.add(moonMesh);
+    moonGroup.add(moonMesh);
+    scene.add(moonGroup);
 
-    // Lunar Orbit Ring (dashed circle in XY physics plane -> XZ Three.js plane)
-    function createLunarOrbitRing() {
-      const segs = 180;
-      const pts = [];
-      const r = D_EARTH_MOON * KM_TO_SCENE;
-      for (let i = 0; i <= segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        pts.push(new THREE.Vector3(r * Math.cos(a), 0, -r * Math.sin(a)));
-      }
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineDashedMaterial({
-        color: 0x475569,
-        dashSize: 0.8,
-        gapSize: 0.6,
-        transparent: true,
-        opacity: 0.55
-      });
-      const line = new THREE.Line(geo, mat);
-      line.computeLineDistances();
-      return line;
-    }
-    const lunarOrbitRing = createLunarOrbitRing();
-    scene.add(lunarOrbitRing);
-
-    // Orion-Inspired 3D Spacecraft Mesh
-    function createSpacecraft() {
-      const craft = new THREE.Group();
-
-      // Crew Module (conical capsule) pointing along +Z
-      const capsuleGeo = new THREE.ConeGeometry(0.18, 0.28, 16);
-      capsuleGeo.rotateX(Math.PI / 2);
-      capsuleGeo.translate(0, 0, 0.22);
-      const capsuleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.3 });
-      craft.add(new THREE.Mesh(capsuleGeo, capsuleMat));
-
-      // European Service Module (cylinder)
-      const smGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.26, 16);
-      smGeo.rotateX(Math.PI / 2);
-      smGeo.translate(0, 0, -0.05);
-      const smMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
-      craft.add(new THREE.Mesh(smGeo, smMat));
-
-      // 4 X-wing Solar Array Panels
-      const wingMat = new THREE.MeshStandardMaterial({
-        color: 0x1d4ed8,
-        emissive: 0x0c4a6e,
-        emissiveIntensity: 0.4,
-        metalness: 0.5,
-        roughness: 0.2
-      });
-      const angles = [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4];
-      angles.forEach(ang => {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.14), wingMat);
-        wing.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, -0.08);
-        wing.rotation.z = ang;
-        craft.add(wing);
-      });
-
-      // Glowing TLI Thruster Plume (visible during early burn)
-      const plumeGeo = new THREE.ConeGeometry(0.11, 0.65, 12);
-      plumeGeo.rotateX(-Math.PI / 2);
-      plumeGeo.translate(0, 0, -0.52);
-      const plumeMat = new THREE.MeshBasicMaterial({
+    // Lunar Sphere of Influence (66,100 km translucent Fresnel shell)
+    const moonSoiMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(R_SOI_MOON * SCALE, 36, 28),
+      new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
+        wireframe: true,
         transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending
-      });
-      const plume = new THREE.Mesh(plumeGeo, plumeMat);
-      plume.name = 'plume';
-      craft.add(plume);
+        opacity: 0.09,
+        depthWrite: false,
+      })
+    );
+    scene.add(moonSoiMesh);
 
-      return craft;
+    // Moon Orbit Path (hidden in Rotating frame)
+    const moonOrbitPts = [];
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      moonOrbitPts.push(new THREE.Vector3(D_EM * SCALE * Math.cos(a), 0, -D_EM * SCALE * Math.sin(a)));
     }
-    const spacecraft = createSpacecraft();
-    scene.add(spacecraft);
-
-    // 3D Event Markers (TLI, Pericynthion, Reentry/Impact)
-    function createMarker(colorHex) {
-      const group = new THREE.Group();
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 16, 16),
-        new THREE.MeshBasicMaterial({ color: colorHex })
-      );
-      const halo = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 16, 16),
-        new THREE.MeshBasicMaterial({
-          color: colorHex,
-          transparent: true,
-          opacity: 0.3,
-          blending: THREE.AdditiveBlending
-        })
-      );
-      group.add(core);
-      group.add(halo);
-      return group;
-    }
-    const markerTLI = createMarker(0x38bdf8);
-    const markerPeri = createMarker(0xf59e0b);
-    const markerEnd = createMarker(0x10b981);
-    scene.add(markerTLI, markerPeri, markerEnd);
-
-    // Trajectory Lines Group
-    const trajectoryGroup = new THREE.Group();
-    scene.add(trajectoryGroup);
+    const moonOrbitLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(moonOrbitPts),
+      new THREE.LineDashedMaterial({ color: 0x475569, dashSize: 0.9, gapSize: 0.55, transparent: true, opacity: 0.55 })
+    );
+    moonOrbitLine.computeLineDistances();
+    scene.add(moonOrbitLine);
 
     // =========================================================================
-    // 5. COORDINATE TRANSFORM & STATE MANAGEMENT
+    // DETAILED ARTEMIS / ORION + EUROPEAN SERVICE MODULE (ESM) SPACECRAFT
     // =========================================================================
-    let simData = null;
-    let frameMode = 'eci';        // 'eci' | 'rotating'
-    let scaleMode = 'visual';     // 'visual' | 'true'
-    let cameraFocus = 'overview'; // 'overview' | 'earth' | 'moon' | 'craft'
+    const craftGroup = new THREE.Group();
+
+    // Heatshield base
+    const heatshield = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.155, 0.145, 0.045, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.15 })
+    );
+    heatshield.rotation.x = Math.PI / 2;
+    heatshield.position.z = 0.055;
+
+    // Orion Crew Module (white thermal tile cone)
+    const capsule = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.155, 0.19, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.25 })
+    );
+    capsule.rotation.x = Math.PI / 2;
+    capsule.position.z = 0.17;
+
+    // Forward docking ring
+    const dockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.052, 0.012, 10, 20),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 })
+    );
+    dockRing.position.z = 0.27;
+
+    // Cockpit window strip
+    const windowStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.09, 0.025, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.08, metalness: 0.95 })
+    );
+    windowStrip.position.set(0, 0.105, 0.19);
+
+    // European Service Module (metallic silver + gold Kapton MLI foil band)
+    const esmBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.135, 0.135, 0.22, 24),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.72 })
+    );
+    esmBody.rotation.x = Math.PI / 2;
+    esmBody.position.z = -0.08;
+
+    const goldFoil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.139, 0.139, 0.075, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.92 })
+    );
+    goldFoil.rotation.x = Math.PI / 2;
+    goldFoil.position.z = -0.02;
+
+    // Main OMS Engine Bell
+    const nozzle = new THREE.Mesh(
+      new THREE.ConeGeometry(0.08, 0.13, 20, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.32, metalness: 0.88, side: THREE.DoubleSide })
+    );
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.z = -0.245;
+
+    // 4 Articulated X-Wing Solar Arrays
+    const solarTex = buildSolarPanelTexture();
+    const solarMat = new THREE.MeshStandardMaterial({
+      map: solarTex,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.18,
+      roughness: 0.22,
+      metalness: 0.75,
+    });
+    const strutMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.85 });
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI / 2) + Math.PI / 4;
+      const arm = new THREE.Group();
+      arm.rotation.z = ang;
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.018), strutMat);
+      strut.position.set(0.17, 0, -0.10);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.012, 0.14), solarMat);
+      panel.position.set(0.49, 0, -0.10);
+      arm.add(strut, panel);
+      craftGroup.add(arm);
+    }
+
+    // Layered Engine Plume (White core + Cyan plasma cone + Thruster light)
+    const plumeGroup = new THREE.Group();
+    const plumeCore = new THREE.Mesh(
+      new THREE.ConeGeometry(0.055, 0.42, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+    );
+    plumeCore.rotation.x = -Math.PI / 2;
+    plumeCore.position.z = -0.48;
+
+    const plumeOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.105, 0.78, 16),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    plumeOuter.rotation.x = -Math.PI / 2;
+    plumeOuter.position.z = -0.66;
+
+    const thrusterLight = new THREE.PointLight(0x38bdf8, 2.2, 4.5);
+    thrusterLight.position.set(0, 0, -0.45);
+    plumeGroup.add(plumeCore, plumeOuter, thrusterLight);
+
+    craftGroup.add(heatshield, capsule, dockRing, windowStrip, esmBody, goldFoil, nozzle, plumeGroup);
+    scene.add(craftGroup);
+
+    // 3D Velocity & Gravity Vector Arrows
+    const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(), 2.5, 0x38bdf8, 0.45, 0.25);
+    const gravArrow = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(), 2.0, 0xfb7185, 0.4, 0.22);
+    scene.add(velArrow, gravArrow);
+
+    // =========================================================================
+    // TRAJECTORY LINES, ACTIVE TRAIL, PULSE BEADS, MARKERS & LAGRANGE POINTS
+    // =========================================================================
+    let plannedOutLine = null, plannedRetLine = null;
+    let activeTrailLine = null;
+    const activeTrailMaxPts = 1200;
+    const activeTrailBuf = new Float32Array(activeTrailMaxPts * 3);
+    const activeTrailCol = new Float32Array(activeTrailMaxPts * 3);
+    {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(activeTrailBuf, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(activeTrailCol, 3));
+      g.setDrawRange(0, 0);
+      activeTrailLine = new THREE.Line(g, new THREE.LineBasicMaterial({
+        vertexColors: true, transparent: true, opacity: 1.0
+      }));
+      scene.add(activeTrailLine);
+    }
+
+    // Animated Directional Flow Pulse Beads
+    const pulseBeads = [];
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+      );
+      scene.add(b);
+      pulseBeads.push(b);
+    }
+
+    const periMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.20, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    const tliMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    const impactRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.42, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfb7185, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
+    impactRing.rotation.x = Math.PI / 2;
+    impactRing.visible = false;
+    scene.add(periMarker, tliMarker, impactRing);
+
+    // Lagrange Point Meshes (L1-L5)
+    const lagrangeNames = ['L1', 'L2', 'L3', 'L4', 'L5'];
+    const lagrangeLocal = [
+      [0.8369 * D_EM, 0],
+      [1.1557 * D_EM, 0],
+      [-1.0051 * D_EM, 0],
+      [0.5 * D_EM,  Math.sqrt(3) * 0.5 * D_EM],
+      [0.5 * D_EM, -Math.sqrt(3) * 0.5 * D_EM],
+    ];
+    const lagrangeMeshes = lagrangeNames.map(() => {
+      const m = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.22, 0),
+        new THREE.MeshBasicMaterial({ color: 0xa78bfa, wireframe: true })
+      );
+      m.visible = false;
+      scene.add(m);
+      return m;
+    });
+
+    // Floating 3D HTML Labels
+    const labelsLayer = document.getElementById('labels-layer');
+    function createLabel(text, cls = '') {
+      const el = document.createElement('div');
+      el.className = `space-label ${cls}`;
+      el.textContent = text;
+      labelsLayer.appendChild(el);
+      return el;
+    }
+    const lblEarth = createLabel('EARTH', 'cyan');
+    const lblMoon  = createLabel('MOON');
+    const lblCraft = createLabel('ORION', 'cyan');
+    const lblPeri  = createLabel('PERICYNTHION', 'amber');
+    const lblEnd   = createLabel('REENTRY 80 km', 'green');
+    const lblLagrange = lagrangeNames.map(n => createLabel(n, 'purple'));
+
+    // =========================================================================
+    // 5. STATE, COORDINATE TRANSFORMS & OVERLAYS
+    // =========================================================================
+    let frameMode = 'inertial';
+    let camMode = 'overview';
+    let scaleMode = 'visual';
+    let sim = null;
+    let playhead = 0.0;
     let isPlaying = true;
-    let playbackSpeed = 1.0;      // 1x = ~1.2 mission days per real second
-    let currentTimeSec = 0.0;
+    let playSpeed = 1.0;
 
-    const currentParams = { ...PRESETS.artemis };
+    const overlays = {
+      labels: true,
+      bloom: true,
+      soi: true,
+      lagrange: false,
+      vectors: true,
+      grid: false,
+    };
 
-    /**
-     * Map physics (x, y, z) to Three.js Vector3, applying rotating frame if active
-     * Physics (x, y, z) -> Three.js (X = x, Y = z, Z = -y)
-     */
-    function physicsToSceneVec(x, y, z, th) {
-      let px = x, py = y;
-      if (frameMode === 'rotating') {
-        const c = Math.cos(-th);
-        const s = Math.sin(-th);
-        px = x * c - y * s;
-        py = x * s + y * c;
-      }
-      return new THREE.Vector3(px * KM_TO_SCENE, z * KM_TO_SCENE, -py * KM_TO_SCENE);
-    }
+    // Smooth camera transition state
+    let camLerpActive = false;
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
 
     function applyBodyScales() {
-      if (scaleMode === 'visual') {
-        earthGroup.scale.setScalar(2.1);
-        moonMesh.scale.setScalar(0.85);
-        spacecraft.scale.setScalar(1.35);
-        markerTLI.scale.setScalar(1.0);
-        markerPeri.scale.setScalar(1.0);
-        markerEnd.scale.setScalar(1.0);
+      const eR = (scaleMode === 'true' ? R_EARTH : R_EARTH * 2.2) * SCALE;
+      const mR = (scaleMode === 'true' ? R_MOON  : R_MOON  * 2.6) * SCALE;
+      earthGroup.scale.setScalar(eR);
+      moonGroup.scale.setScalar(mR);
+      const leoR = scaleMode === 'true'
+        ? (R_EARTH + currentParams.alt) * SCALE
+        : eR * (1 + Math.max(0.06, currentParams.alt / R_EARTH));
+      leoRing.scale.setScalar(leoR);
+    }
+
+    function toWorld(rx, ry, rz, t, th0) {
+      let x = rx, y = ry, z = rz;
+      if (frameMode === 'rotating') {
+        const th = -(th0 + OMEGA_MOON * t);
+        const c = Math.cos(th), s = Math.sin(th);
+        const nx = x * c - y * s;
+        const ny = x * s + y * c;
+        x = nx; y = ny;
+      }
+      return new THREE.Vector3(x * SCALE, z * SCALE, -y * SCALE);
+    }
+
+    function rebuildTrajectories() {
+      if (plannedOutLine) { scene.remove(plannedOutLine); plannedOutLine.geometry.dispose(); }
+      if (plannedRetLine) { scene.remove(plannedRetLine); plannedRetLine.geometry.dispose(); }
+
+      const ptsOut = [];
+      const ptsRet = [];
+      for (let i = 0; i < sim.samples.length; i++) {
+        const sp = sim.samples[i];
+        const v = toWorld(sp.rx, sp.ry, sp.rz, sp.t, sim.th0);
+        if (i <= sim.periIdx) ptsOut.push(v);
+        if (i >= sim.periIdx) ptsRet.push(v);
+
+        activeTrailBuf[i * 3]     = v.x;
+        activeTrailBuf[i * 3 + 1] = v.y;
+        activeTrailBuf[i * 3 + 2] = v.z;
+
+        const isOut = i <= sim.periIdx;
+        activeTrailCol[i * 3]     = isOut ? 0.22 : 0.98;
+        activeTrailCol[i * 3 + 1] = isOut ? 0.80 : 0.65;
+        activeTrailCol[i * 3 + 2] = isOut ? 1.00 : 0.08;
+      }
+      activeTrailLine.geometry.attributes.position.needsUpdate = true;
+      activeTrailLine.geometry.attributes.color.needsUpdate = true;
+
+      plannedOutLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(ptsOut),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.30 })
+      );
+      scene.add(plannedOutLine);
+
+      if (ptsRet.length > 1) {
+        plannedRetLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(ptsRet),
+          new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.30 })
+        );
+        scene.add(plannedRetLine);
       } else {
-        earthGroup.scale.setScalar(R_EARTH * KM_TO_SCENE);
-        moonMesh.scale.setScalar(R_MOON * KM_TO_SCENE);
-        spacecraft.scale.setScalar(0.45);
-        markerTLI.scale.setScalar(0.55);
-        markerPeri.scale.setScalar(0.55);
-        markerEnd.scale.setScalar(0.55);
+        plannedRetLine = null;
       }
+
+      const s0 = sim.samples[0];
+      tliMarker.position.copy(toWorld(s0.rx, s0.ry, s0.rz, s0.t, sim.th0));
+
+      const periSp = sim.samples[sim.periIdx];
+      periMarker.position.copy(toWorld(periSp.rx, periSp.ry, periSp.rz, periSp.t, sim.th0));
+      lblPeri.textContent = `PERICYNTHION ${Math.round(sim.metrics.periAltKm).toLocaleString()} km`;
+
+      const lastSp = sim.samples[sim.samples.length - 1];
+      const endWorld = toWorld(lastSp.rx, lastSp.ry, lastSp.rz, lastSp.t, sim.th0);
+      if (sim.outcome === 'LUNAR_IMPACT') {
+        impactRing.visible = true;
+        impactRing.position.copy(endWorld);
+        lblEnd.className = 'space-label red';
+        lblEnd.textContent = `IMPACT ${sim.metrics.endSpeed.toFixed(2)} km/s`;
+      } else if (sim.outcome === 'REENTRY') {
+        impactRing.visible = false;
+        lblEnd.className = 'space-label green';
+        lblEnd.textContent = `REENTRY ${sim.metrics.endSpeed.toFixed(2)} km/s`;
+      } else {
+        impactRing.visible = false;
+        lblEnd.className = 'space-label purple';
+        lblEnd.textContent = sim.outcome === 'ESCAPE' ? 'HYPERBOLIC ESCAPE' : 'END WINDOW';
+      }
+
+      moonOrbitLine.visible = (frameMode === 'inertial');
+      applyBodyScales();
     }
 
-    function rebuildTrajectoryVisuals() {
-      while (trajectoryGroup.children.length > 0) {
-        const child = trajectoryGroup.children[0];
-        if (child.geometry) child.geometry.dispose();
-        if (child.material) child.material.dispose();
-        trajectoryGroup.remove(child);
+    // =========================================================================
+    // 6. TELEMETRY CHART & UI UPDATES
+    // =========================================================================
+    const chartCanvas = document.getElementById('telem-chart');
+    const chartCtx = chartCanvas.getContext('2d');
+
+    function drawChart(frac) {
+      const w = chartCanvas.width, h = chartCanvas.height;
+      chartCtx.clearRect(0, 0, w, h);
+      if (!sim) return;
+
+      const pad = 10;
+      const samples = sim.samples;
+      let maxSpd = 0, maxMDist = 0;
+      for (const s of samples) {
+        if (s.spd > maxSpd) maxSpd = s.spd;
+        if (s.mAlt > maxMDist) maxMDist = s.mAlt;
+      }
+      maxSpd = Math.max(maxSpd, 1);
+      maxMDist = Math.max(maxMDist, 1);
+
+      chartCtx.strokeStyle = 'rgba(148,163,184,0.12)';
+      chartCtx.lineWidth = 1;
+      for (let g = 1; g <= 3; g++) {
+        const y = (h / 4) * g;
+        chartCtx.beginPath(); chartCtx.moveTo(0, y); chartCtx.lineTo(w, y); chartCtx.stroke();
       }
 
-      if (!simData || simData.states.length < 2) return;
-
-      const { states, periIdx, metrics } = simData;
-
-      // Outbound leg (0 -> periIdx) in Cyan (#38bdf8)
-      const outPts = [];
-      for (let i = 0; i <= periIdx; i++) {
-        const s = states[i];
-        outPts.push(physicsToSceneVec(s.x, s.y, s.z, s.th));
+      // Moon altitude curve (amber)
+      chartCtx.strokeStyle = '#f59e0b';
+      chartCtx.lineWidth = 1.6;
+      chartCtx.beginPath();
+      for (let i = 0; i < samples.length; i += 4) {
+        const x = pad + (i / (samples.length - 1)) * (w - pad * 2);
+        const y = h - pad - (samples[i].mAlt / maxMDist) * (h - pad * 2);
+        if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
       }
-      if (outPts.length >= 2) {
-        const outGeo = new THREE.BufferGeometry().setFromPoints(outPts);
-        const outMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, linewidth: 2 });
-        trajectoryGroup.add(new THREE.Line(outGeo, outMat));
+      chartCtx.stroke();
+
+      // Speed curve (cyan)
+      chartCtx.strokeStyle = '#38bdf8';
+      chartCtx.lineWidth = 1.7;
+      chartCtx.beginPath();
+      for (let i = 0; i < samples.length; i += 4) {
+        const x = pad + (i / (samples.length - 1)) * (w - pad * 2);
+        const y = h - pad - (samples[i].spd / maxSpd) * (h - pad * 2);
+        if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
       }
+      chartCtx.stroke();
 
-      // Return / Post-Flyby leg (periIdx -> end) in Amber (#f59e0b)
-      const retPts = [];
-      for (let i = periIdx; i < states.length; i++) {
-        const s = states[i];
-        retPts.push(physicsToSceneVec(s.x, s.y, s.z, s.th));
-      }
-      if (retPts.length >= 2) {
-        const retGeo = new THREE.BufferGeometry().setFromPoints(retPts);
-        const retMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 });
-        trajectoryGroup.add(new THREE.Line(retGeo, retMat));
-      }
+      // Scrub playhead
+      const px = pad + frac * (w - pad * 2);
+      chartCtx.strokeStyle = 'rgba(241,245,249,0.85)';
+      chartCtx.lineWidth = 1.2;
+      chartCtx.beginPath(); chartCtx.moveTo(px, 2); chartCtx.lineTo(px, h - 2); chartCtx.stroke();
 
-      // Update 3D Markers
-      const s0 = states[0];
-      const sPeri = states[periIdx];
-      const sEnd = states[states.length - 1];
-
-      markerTLI.position.copy(physicsToSceneVec(s0.x, s0.y, s0.z, s0.th));
-      markerPeri.position.copy(physicsToSceneVec(sPeri.x, sPeri.y, sPeri.z, sPeri.th));
-      markerEnd.position.copy(physicsToSceneVec(sEnd.x, sEnd.y, sEnd.z, sEnd.th));
-
-      // Color end marker by mission outcome
-      const endColor = metrics.status === "LUNAR IMPACT"
-        ? 0xf43f5e
-        : metrics.status === "EARTH REENTRY (FREE-RETURN)"
-          ? 0x10b981
-          : 0x94a3b8;
-      markerEnd.children.forEach(m => m.material.color.setHex(endColor));
-
-      const endLabel = document.getElementById('label-end');
-      endLabel.textContent = metrics.status === "LUNAR IMPACT"
-        ? "LUNAR IMPACT"
-        : metrics.status === "EARTH REENTRY (FREE-RETURN)"
-          ? "REENTRY"
-          : "END";
-      endLabel.className = `marker-label ${
-        metrics.status === "LUNAR IMPACT"
-          ? "text-rose-300 border-rose-400/60"
-          : metrics.status === "EARTH REENTRY (FREE-RETURN)"
-            ? "text-emerald-300 border-emerald-400/60"
-            : "text-slate-300 border-slate-400/50"
-      }`;
-
-      lunarOrbitRing.visible = (frameMode === 'eci');
+      // Peak value labels
+      chartCtx.font = '9px monospace';
+      chartCtx.fillStyle = '#38bdf8';
+      chartCtx.fillText(`${maxSpd.toFixed(1)} km/s`, 6, 11);
+      chartCtx.fillStyle = '#f59e0b';
+      chartCtx.fillText(`${Math.round(maxMDist / 1000)}k km`, w - 48, 11);
     }
 
-    /**
-     * Binary search + linear interpolation of spacecraft state at time t
-     */
-    function sampleStateAtTime(t) {
-      const states = simData.states;
-      if (t <= states[0].t) return states[0];
-      const last = states[states.length - 1];
-      if (t >= last.t) return last;
+    function updateSummaryUI() {
+      const m = sim.metrics;
+      const badge = document.getElementById('status-badge');
+      const stText = document.getElementById('status-text');
+      const stSub = document.getElementById('status-sub');
 
-      let lo = 0, hi = states.length - 1;
-      while (lo + 1 < hi) {
-        const mid = (lo + hi) >> 1;
-        if (states[mid].t <= t) lo = mid;
-        else hi = mid;
-      }
-      const a = states[lo];
-      const b = states[hi];
-      const f = (t - a.t) / (b.t - a.t || 1);
+      badge.className = 'status-badge ' + (
+        sim.outcome === 'REENTRY' ? 'status-reentry' :
+        sim.outcome === 'LUNAR_IMPACT' ? 'status-impact' :
+        sim.outcome === 'ESCAPE' ? 'status-escape' : 'status-flight'
+      );
+      stText.textContent =
+        sim.outcome === 'REENTRY' ? 'FREE-RETURN REENTRY' :
+        sim.outcome === 'LUNAR_IMPACT' ? 'DIRECT LUNAR IMPACT' :
+        sim.outcome === 'ESCAPE' ? 'HYPERBOLIC ESCAPE' : 'IN-FLIGHT WINDOW';
+      stSub.textContent = `${m.missionDays.toFixed(2)} d`;
 
+      document.getElementById('step-count').textContent = `${sim.steps} RK45 steps`;
+      document.getElementById('m-hohmann').textContent = `${m.dvHohmann.toFixed(3)} km/s`;
+      document.getElementById('m-tli').textContent = `${m.dvTli.toFixed(4)} km/s`;
+      document.getElementById('m-peri-alt').textContent = `${m.periAltKm.toLocaleString(undefined, { maximumFractionDigits: 1 })} km`;
+      document.getElementById('m-peri-time').textContent = `Day ${m.periDays.toFixed(2)}`;
+      document.getElementById('m-loi').textContent = sim.outcome === 'LUNAR_IMPACT' ? 'N/A (Impact)' : `${m.dvLoi.toFixed(3)} km/s`;
+      document.getElementById('m-end-vel').textContent = `${m.endSpeed.toFixed(2)} km/s`;
+      document.getElementById('scrub-max').textContent = m.missionDays.toFixed(2);
+    }
+
+    function getSampleAt(frac) {
+      const idxF = frac * (sim.samples.length - 1);
+      const i0 = Math.floor(idxF);
+      const i1 = Math.min(sim.samples.length - 1, i0 + 1);
+      const u = idxF - i0;
+      const a = sim.samples[i0], b = sim.samples[i1];
       return {
-        t,
-        x: a.x + (b.x - a.x) * f,
-        y: a.y + (b.y - a.y) * f,
-        z: a.z + (b.z - a.z) * f,
-        vx: a.vx + (b.vx - a.vx) * f,
-        vy: a.vy + (b.vy - a.vy) * f,
-        vz: a.vz + (b.vz - a.vz) * f,
-        mx: a.mx + (b.mx - a.mx) * f,
-        my: a.my + (b.my - a.my) * f,
-        th: a.th + (b.th - a.th) * f,
-        eAlt: a.eAlt + (b.eAlt - a.eAlt) * f,
-        mAlt: a.mAlt + (b.mAlt - a.mAlt) * f,
-        spd: a.spd + (b.spd - a.spd) * f
+        t: a.t + u * (b.t - a.t),
+        rx: a.rx + u * (b.rx - a.rx), ry: a.ry + u * (b.ry - a.ry), rz: a.rz + u * (b.rz - a.rz),
+        vx: a.vx + u * (b.vx - a.vx), vy: a.vy + u * (b.vy - a.vy), vz: a.vz + u * (b.vz - a.vz),
+        ax: a.ax + u * (b.ax - a.ax), ay: a.ay + u * (b.ay - a.ay), az: a.az + u * (b.az - a.az),
+        mx: a.mx + u * (b.mx - a.mx), my: a.my + u * (b.my - a.my),
+        eAlt: a.eAlt + u * (b.eAlt - a.eAlt),
+        mAlt: a.mAlt + u * (b.mAlt - a.mAlt),
+        spd: a.spd + u * (b.spd - a.spd),
+        vRel: a.vRel + u * (b.vRel - a.vRel),
+        energy: a.energy + u * (b.energy - a.energy),
+        idx: i0
       };
     }
 
     // =========================================================================
-    // 6. TELEMETRY HUD & LIVE 2D MINI-CHART
+    // 7. CONTROL WIRING & KEYBOARD SHORTCUTS
     // =========================================================================
-    function updateTelemetrySummary() {
-      const m = simData.metrics;
-      const badge = document.getElementById('status-badge');
-      badge.textContent = m.status;
+    const currentParams = { ...PRESETS.artemis };
+    const fields = ['alt', 'dv', 'phase', 'inc', 'days'];
 
-      if (m.status === "EARTH REENTRY (FREE-RETURN)") {
-        badge.className = "w-full text-center py-1.5 px-3 rounded-lg text-[11px] font-bold tracking-wider uppercase border bg-emerald-500/15 text-emerald-300 border-emerald-400/40";
-        document.getElementById('m-term-label').textContent = "Reentry Velocity";
-        document.getElementById('m-term-speed').className = "font-mono-num text-emerald-300 font-medium";
-      } else if (m.status === "LUNAR IMPACT") {
-        badge.className = "w-full text-center py-1.5 px-3 rounded-lg text-[11px] font-bold tracking-wider uppercase border bg-rose-500/15 text-rose-300 border-rose-400/40";
-        document.getElementById('m-term-label').textContent = "Lunar Impact Speed";
-        document.getElementById('m-term-speed').className = "font-mono-num text-rose-300 font-medium";
-      } else {
-        badge.className = "w-full text-center py-1.5 px-3 rounded-lg text-[11px] font-bold tracking-wider uppercase border bg-amber-500/15 text-amber-300 border-amber-400/40";
-        document.getElementById('m-term-label').textContent = "Final ECI Velocity";
-        document.getElementById('m-term-speed').className = "font-mono-num text-amber-300 font-medium";
+    function syncInputs() {
+      for (const f of fields) {
+        document.getElementById(`num-${f}`).value = currentParams[f];
+        document.getElementById(`rng-${f}`).value = currentParams[f];
       }
-
-      document.getElementById('m-vleo').textContent = `${m.v_leo.toFixed(3)} km/s`;
-      document.getElementById('m-dvtli').textContent = `${m.dv_hohmann.toFixed(3)} / ${m.dv_tli_kms.toFixed(3)}`;
-      document.getElementById('m-peri-alt').textContent = `${Math.round(m.periAltKm).toLocaleString()} km`;
-      document.getElementById('m-peri-day').textContent = `Day ${m.periDays.toFixed(2)}`;
-      document.getElementById('m-loi').textContent = m.dvLoi === null ? "N/A (Impact)" : `${m.dvLoi.toFixed(3)} km/s`;
-      document.getElementById('m-duration').textContent = `${m.totalDays.toFixed(2)} days`;
-      document.getElementById('m-term-speed').textContent = `${m.terminalSpeed.toFixed(3)} km/s`;
-
-      document.getElementById('time-total').textContent = `Day ${m.totalDays.toFixed(2)}`;
     }
 
-    const chartCanvas = document.getElementById('telemetry-chart');
-    const chartCtx = chartCanvas.getContext('2d');
-
-    function drawTelemetryChart(currentSec) {
-      if (!simData) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = chartCanvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-
-      if (chartCanvas.width !== Math.floor(rect.width * dpr) || chartCanvas.height !== Math.floor(rect.height * dpr)) {
-        chartCanvas.width = Math.floor(rect.width * dpr);
-        chartCanvas.height = Math.floor(rect.height * dpr);
+    function recompute(resetPlayback = true) {
+      sim = runSimulation(currentParams);
+      rebuildTrajectories();
+      updateSummaryUI();
+      if (resetPlayback) {
+        playhead = 0;
+        isPlaying = true;
+        document.getElementById('btn-play').textContent = '⏸';
       }
-
-      const w = chartCanvas.width;
-      const h = chartCanvas.height;
-      const ctx = chartCtx;
-      ctx.clearRect(0, 0, w, h);
-
-      const padL = 6 * dpr, padR = 6 * dpr, padT = 8 * dpr, padB = 14 * dpr;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
-
-      const states = simData.states;
-      const tEnd = states[states.length - 1].t || 1;
-
-      let maxMoonAlt = 1, maxSpd = 1;
-      for (let i = 0; i < states.length; i++) {
-        if (states[i].mAlt > maxMoonAlt) maxMoonAlt = states[i].mAlt;
-        if (states[i].spd > maxSpd) maxSpd = states[i].spd;
-      }
-
-      // Subtle horizontal grid
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-      ctx.lineWidth = 1 * dpr;
-      for (let g = 0; g <= 2; g++) {
-        const gy = padT + (g / 2) * plotH;
-        ctx.beginPath();
-        ctx.moveTo(padL, gy);
-        ctx.lineTo(w - padR, gy);
-        ctx.stroke();
-      }
-
-      // Plot Moon Altitude (Amber)
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.beginPath();
-      for (let i = 0; i < states.length; i++) {
-        const px = padL + (states[i].t / tEnd) * plotW;
-        const py = padT + plotH - (Math.max(0, states[i].mAlt) / maxMoonAlt) * plotH;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-
-      // Plot ECI Speed (Cyan)
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.beginPath();
-      for (let i = 0; i < states.length; i++) {
-        const px = padL + (states[i].t / tEnd) * plotW;
-        const py = padT + plotH - (states[i].spd / maxSpd) * plotH;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-
-      // Playhead vertical line
-      const playX = padL + Math.min(1, Math.max(0, currentSec / tEnd)) * plotW;
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-      ctx.lineWidth = 1.2 * dpr;
-      ctx.beginPath();
-      ctx.moveTo(playX, padT);
-      ctx.lineTo(playX, padT + plotH);
-      ctx.stroke();
-
-      // Axis labels
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `${9 * dpr}px "JetBrains Mono", monospace`;
-      ctx.fillText('0d', padL, h - 2 * dpr);
-      const endTxt = `${(tEnd / SEC_PER_DAY).toFixed(1)}d`;
-      ctx.fillText(endTxt, w - padR - ctx.measureText(endTxt).width, h - 2 * dpr);
+      drawChart(playhead);
     }
 
-    function updateProjectedLabel(el, worldPos) {
-      const v = worldPos.clone().project(camera);
-      if (v.z > 1.0) {
-        el.style.opacity = '0';
-        return;
-      }
-      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
-      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.style.opacity = '0.9';
-    }
-
-    // =========================================================================
-    // 7. RECALCULATE & UI EVENT BINDINGS
-    // =========================================================================
-    function recalculateSimulation(resetTime = true) {
-      simData = runSimulation(currentParams);
-      if (resetTime) {
-        currentTimeSec = 0.0;
-      } else {
-        const maxT = simData.states[simData.states.length - 1].t;
-        if (currentTimeSec > maxT) currentTimeSec = maxT;
-      }
-      rebuildTrajectoryVisuals();
-      updateTelemetrySummary();
-      drawTelemetryChart(currentTimeSec);
-    }
-
-    // Bind sliders & number inputs
-    function bindParam(key, sliderId, numId) {
-      const slider = document.getElementById(sliderId);
-      const num = document.getElementById(numId);
-      slider.addEventListener('input', () => {
-        const val = parseFloat(slider.value);
-        num.value = val;
-        currentParams[key] = val;
-        highlightPreset(null);
-        recalculateSimulation(false);
-      });
-      num.addEventListener('change', () => {
-        let val = parseFloat(num.value);
-        const min = parseFloat(slider.min);
-        const max = parseFloat(slider.max);
-        if (isNaN(val)) val = currentParams[key];
-        val = Math.min(max, Math.max(min, val));
-        num.value = val;
-        slider.value = val;
-        currentParams[key] = val;
-        highlightPreset(null);
-        recalculateSimulation(false);
-      });
-    }
-
-    bindParam('alt', 'slider-alt', 'num-alt');
-    bindParam('dv', 'slider-dv', 'num-dv');
-    bindParam('phase', 'slider-phase', 'num-phase');
-    bindParam('inc', 'slider-inc', 'num-inc');
-    bindParam('days', 'slider-days', 'num-days');
-
-    function highlightPreset(activeKey) {
-      document.querySelectorAll('.preset-btn').forEach(btn => {
-        if (btn.dataset.preset === activeKey) {
-          btn.className = "preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30 flex items-center justify-between";
-        } else {
-          btn.className = "preset-btn btn-pill text-left px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 border border-slate-700/70 text-slate-300 hover:bg-slate-700/70 flex items-center justify-between";
-        }
-      });
+    for (const f of fields) {
+      const numEl = document.getElementById(`num-${f}`);
+      const rngEl = document.getElementById(`rng-${f}`);
+      const onChange = (val) => {
+        const parsed = parseFloat(val);
+        if (Number.isNaN(parsed)) return;
+        currentParams[f] = parsed;
+        numEl.value = parsed;
+        rngEl.value = parsed;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        recompute(false);
+      };
+      rngEl.addEventListener('input', (e) => onChange(e.target.value));
+      numEl.addEventListener('change', (e) => onChange(e.target.value));
     }
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const p = PRESETS[btn.dataset.preset];
-        Object.assign(currentParams, p);
-        document.getElementById('slider-alt').value = p.alt;
-        document.getElementById('num-alt').value = p.alt;
-        document.getElementById('slider-dv').value = p.dv;
-        document.getElementById('num-dv').value = p.dv;
-        document.getElementById('slider-phase').value = p.phase;
-        document.getElementById('num-phase').value = p.phase;
-        document.getElementById('slider-inc').value = p.inc;
-        document.getElementById('num-inc').value = p.inc;
-        document.getElementById('slider-days').value = p.days;
-        document.getElementById('num-days').value = p.days;
-        highlightPreset(btn.dataset.preset);
-        recalculateSimulation(true);
-        isPlaying = true;
-        updatePlayButtonIcon();
+        Object.assign(currentParams, PRESETS[btn.dataset.preset]);
+        syncInputs();
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        recompute(true);
       });
     });
 
-    // Collapsible Side Panels
-    const leftPanel = document.getElementById('left-panel');
-    const expandLeftBtn = document.getElementById('expand-left-btn');
-    document.getElementById('toggle-left-btn').addEventListener('click', () => {
-      leftPanel.classList.add('hidden');
-      expandLeftBtn.classList.remove('hidden');
-    });
-    expandLeftBtn.addEventListener('click', () => {
-      leftPanel.classList.remove('hidden');
-      expandLeftBtn.classList.add('hidden');
+    document.getElementById('reset-defaults-btn').addEventListener('click', () => {
+      document.querySelector('[data-preset="artemis"]').click();
     });
 
-    const rightPanel = document.getElementById('right-panel');
-    const expandRightBtn = document.getElementById('expand-right-btn');
-    document.getElementById('toggle-right-btn').addEventListener('click', () => {
-      rightPanel.classList.add('hidden');
-      expandRightBtn.classList.remove('hidden');
-    });
-    expandRightBtn.addEventListener('click', () => {
-      rightPanel.classList.remove('hidden');
-      expandRightBtn.classList.add('hidden');
-    });
-
-    // Playback Controls
-    function updatePlayButtonIcon() {
-      document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
-      document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
-    }
-
-    document.getElementById('btn-play').addEventListener('click', () => {
-      const maxT = simData.states[simData.states.length - 1].t;
-      if (!isPlaying && currentTimeSec >= maxT - 1) currentTimeSec = 0;
-      isPlaying = !isPlaying;
-      updatePlayButtonIcon();
-    });
-
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      currentTimeSec = 0.0;
-      isPlaying = true;
-      updatePlayButtonIcon();
-    });
-
-    const scrubber = document.getElementById('timeline-scrubber');
-    scrubber.addEventListener('input', () => {
-      if (!simData) return;
-      const maxT = simData.states[simData.states.length - 1].t;
-      currentTimeSec = (parseFloat(scrubber.value) / 1000.0) * maxT;
-      drawTelemetryChart(currentTimeSec);
-    });
-
-    document.querySelectorAll('.speed-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        playbackSpeed = parseFloat(btn.dataset.speed);
-        document.querySelectorAll('.speed-btn').forEach(b => {
-          b.className = "speed-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white";
-        });
-        btn.className = "speed-btn px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 font-semibold";
-      });
-    });
-
-    // Frame Toggle
-    const btnFrameEci = document.getElementById('frame-eci');
-    const btnFrameRot = document.getElementById('frame-rot');
     function setFrameMode(mode) {
       frameMode = mode;
-      btnFrameEci.className = mode === 'eci'
-        ? "btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium"
-        : "btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200";
-      btnFrameRot.className = mode === 'rotating'
-        ? "btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium"
-        : "btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200";
-      rebuildTrajectoryVisuals();
+      document.querySelectorAll('[data-frame]').forEach(b => b.classList.toggle('active', b.dataset.frame === mode));
+      rebuildTrajectories();
     }
-    btnFrameEci.addEventListener('click', () => setFrameMode('eci'));
-    btnFrameRot.addEventListener('click', () => setFrameMode('rotating'));
+    document.querySelectorAll('[data-frame]').forEach(btn => {
+      btn.addEventListener('click', () => setFrameMode(btn.dataset.frame));
+    });
 
-    // Scale Toggle
-    const btnScaleVisual = document.getElementById('scale-visual');
-    const btnScaleTrue = document.getElementById('scale-true');
-    function setScaleMode(mode) {
-      scaleMode = mode;
-      btnScaleVisual.className = mode === 'visual'
-        ? "btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium"
-        : "btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200";
-      btnScaleTrue.className = mode === 'true'
-        ? "btn-pill px-2.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 font-medium"
-        : "btn-pill px-2.5 py-0.5 rounded-md text-slate-400 hover:text-slate-200";
-      applyBodyScales();
+    function focusCamera(mode) {
+      camMode = mode;
+      document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+      camLerpActive = true;
+      if (mode === 'overview') {
+        camGoalTarget.set(frameMode === 'rotating' ? 19 : 15, 0, frameMode === 'rotating' ? 0 : -4);
+        camGoalPos.set(16, 33, 44);
+      } else if (mode === 'earth') {
+        camGoalTarget.set(0, 0, 0);
+        camGoalPos.set(4.5, 2.2, 5.2);
+      } else if (mode === 'moon') {
+        camGoalTarget.copy(moonGroup.position);
+        camGoalPos.copy(moonGroup.position).add(new THREE.Vector3(2.8, 1.6, 3.2));
+      } else if (mode === 'craft') {
+        camGoalTarget.copy(craftGroup.position);
+        camGoalPos.copy(craftGroup.position).add(new THREE.Vector3(2.0, 1.1, 2.2));
+      } else if (mode === 'top') {
+        camGoalTarget.set(frameMode === 'rotating' ? 19 : 14, 0, 0);
+        camGoalPos.set(frameMode === 'rotating' ? 19 : 14, 72, 0.01);
+      }
     }
-    btnScaleVisual.addEventListener('click', () => setScaleMode('visual'));
-    btnScaleTrue.addEventListener('click', () => setScaleMode('true'));
+    document.querySelectorAll('[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => focusCamera(btn.dataset.cam));
+    });
+    controls.addEventListener('start', () => { camLerpActive = false; });
 
-    // Camera Focus Toggle
-    document.querySelectorAll('.cam-btn').forEach(btn => {
+    document.querySelectorAll('[data-scale]').forEach(btn => {
       btn.addEventListener('click', () => {
-        cameraFocus = btn.dataset.cam;
-        document.querySelectorAll('.cam-btn').forEach(b => {
-          b.className = "cam-btn btn-pill px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200";
-        });
-        btn.className = "cam-btn btn-pill px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-300 font-medium";
-
-        if (cameraFocus === 'overview') {
-          camera.position.set(18, 36, 46);
-        } else if (cameraFocus === 'earth') {
-          camera.position.set(6, 5, 8);
-        } else if (cameraFocus === 'moon') {
-          const offset = new THREE.Vector3(5, 4, 6);
-          camera.position.copy(moonMesh.position).add(offset);
-        } else if (cameraFocus === 'craft') {
-          const offset = new THREE.Vector3(3.5, 2.5, 4.5);
-          camera.position.copy(spacecraft.position).add(offset);
-        }
+        scaleMode = btn.dataset.scale;
+        document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('active', b.dataset.scale === scaleMode));
+        applyBodyScales();
       });
     });
 
-    // Window Resize
+    // Visual Layer Toggles
+    document.querySelectorAll('[data-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.toggle;
+        overlays[key] = !overlays[key];
+        btn.classList.toggle('on', overlays[key]);
+        if (key === 'grid') polarGrid.visible = overlays.grid;
+        if (key === 'soi') moonSoiMesh.visible = overlays.soi;
+        if (key === 'vectors') { velArrow.visible = overlays.vectors; gravArrow.visible = overlays.vectors; }
+        if (key === 'lagrange') lagrangeMeshes.forEach(m => { m.visible = overlays.lagrange; });
+      });
+    });
+
+    function toggleHUD() {
+      const left = document.getElementById('panel-left');
+      const right = document.getElementById('panel-right');
+      const hidden = left.classList.toggle('collapsed');
+      right.classList.toggle('collapsed', hidden);
+      document.getElementById('toggle-hud-btn').textContent = hidden ? 'Show HUD' : 'Hide HUD';
+    }
+    document.getElementById('toggle-hud-btn').addEventListener('click', toggleHUD);
+
+    const playBtn = document.getElementById('btn-play');
+    const slider = document.getElementById('timeline-slider');
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      playBtn.textContent = isPlaying ? '⏸' : '▶';
+    }
+    playBtn.addEventListener('click', togglePlay);
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      playhead = 0; isPlaying = true; playBtn.textContent = '⏸';
+    });
+    slider.addEventListener('input', (e) => {
+      playhead = parseFloat(e.target.value);
+      isPlaying = false;
+      playBtn.textContent = '▶';
+    });
+    document.getElementById('speed-select').addEventListener('change', (e) => {
+      playSpeed = parseFloat(e.target.value);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key === 'r' || e.key === 'R') { playhead = 0; isPlaying = true; playBtn.textContent = '⏸'; }
+      else if (e.key === 'f' || e.key === 'F') setFrameMode(frameMode === 'inertial' ? 'rotating' : 'inertial');
+      else if (e.key === 'h' || e.key === 'H') toggleHUD();
+      else if (e.key === '1') focusCamera('overview');
+      else if (e.key === '2') focusCamera('earth');
+      else if (e.key === '3') focusCamera('moon');
+      else if (e.key === '4') focusCamera('craft');
+      else if (e.key === '5') focusCamera('top');
+    });
+
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      drawTelemetryChart(currentTimeSec);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
     });
 
     // =========================================================================
-    // 8. MAIN 60FPS ANIMATION LOOP
+    // 8. 3D LABEL PROJECTION & ANIMATION LOOP
     // =========================================================================
-    let lastFrameTime = performance.now();
-    const desiredTarget = new THREE.Vector3();
+    const projVec = new THREE.Vector3();
+    function positionLabel(el, worldPos, show = true) {
+      if (!show || !overlays.labels) { el.style.opacity = '0'; return; }
+      projVec.copy(worldPos).project(camera);
+      if (projVec.z > 1 || projVec.z < -1) { el.style.opacity = '0'; return; }
+      const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+      if (x < -80 || x > window.innerWidth + 80 || y < -40 || y > window.innerHeight + 40) {
+        el.style.opacity = '0'; return;
+      }
+      el.style.opacity = '1';
+      el.style.left = `${x.toFixed(1)}px`;
+      el.style.top = `${y.toFixed(1)}px`;
+    }
+
+    function formatMET(days) {
+      const d = Math.floor(days);
+      const remHrs = (days - d) * 24;
+      const h = Math.floor(remHrs);
+      const m = Math.floor((remHrs - h) * 60);
+      return `${d}d ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    recompute(true);
+    setTimeout(() => document.getElementById('loader').classList.add('hidden'), 180);
+
+    let lastTime = performance.now();
+    const prevMoonPos = new THREE.Vector3();
+    const prevCraftPos = new THREE.Vector3();
 
     function animate(now) {
       requestAnimationFrame(animate);
-      const dtReal = Math.min(0.05, (now - lastFrameTime) / 1000.0);
-      lastFrameTime = now;
+      const dtSec = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
 
-      if (simData) {
-        const maxT = simData.states[simData.states.length - 1].t;
-        if (isPlaying) {
-          // 1x speed = 1.25 mission days per real second
-          currentTimeSec += dtReal * playbackSpeed * (1.25 * SEC_PER_DAY);
-          if (currentTimeSec >= maxT) {
-            currentTimeSec = maxT;
-            isPlaying = false;
-            updatePlayButtonIcon();
-          }
-        }
-
-        const st = sampleStateAtTime(currentTimeSec);
-
-        // Update Moon Position
-        const moonPos = physicsToSceneVec(st.mx, st.my, 0, st.th);
-        moonMesh.position.copy(moonPos);
-        moonMesh.rotation.y = st.th;
-
-        // Rotate Earth gently
-        earthMesh.rotation.y += dtReal * 0.12;
-        cloudMesh.rotation.y += dtReal * 0.15;
-
-        // Update Spacecraft Position & Orientation along velocity vector
-        const craftPos = physicsToSceneVec(st.x, st.y, st.z, st.th);
-        spacecraft.position.copy(craftPos);
-
-        const futureSt = sampleStateAtTime(Math.min(maxT, currentTimeSec + 60));
-        const nextPos = physicsToSceneVec(futureSt.x, futureSt.y, futureSt.z, futureSt.th);
-        if (nextPos.distanceToSquared(craftPos) > 1e-10) {
-          spacecraft.lookAt(nextPos);
-        }
-
-        // Show glowing TLI thruster plume during initial burn window
-        const plume = spacecraft.getObjectByName('plume');
-        if (plume) {
-          plume.visible = currentTimeSec < 1200;
-          if (plume.visible) {
-            plume.scale.z = 0.85 + Math.sin(now * 0.04) * 0.25;
-          }
-        }
-
-        // Smooth Camera Target Tracking
-        if (cameraFocus === 'overview') {
-          desiredTarget.copy(moonPos).multiplyScalar(0.45);
-        } else if (cameraFocus === 'earth') {
-          desiredTarget.set(0, 0, 0);
-        } else if (cameraFocus === 'moon') {
-          desiredTarget.copy(moonPos);
-        } else if (cameraFocus === 'craft') {
-          desiredTarget.copy(craftPos);
-        }
-        controls.target.lerp(desiredTarget, 0.08);
-
-        // Update Live Telemetry Readouts
-        const days = Math.floor(currentTimeSec / SEC_PER_DAY);
-        const hours = Math.floor((currentTimeSec % SEC_PER_DAY) / 3600);
-        document.getElementById('live-met').textContent = `MET ${days}d ${String(hours).padStart(2, '0')}h`;
-        document.getElementById('live-earth-alt').textContent = `${Math.max(0, Math.round(st.eAlt)).toLocaleString()} km`;
-        document.getElementById('live-moon-alt').textContent = `${Math.max(0, Math.round(st.mAlt)).toLocaleString()} km`;
-        document.getElementById('live-speed').textContent = `${st.spd.toFixed(2)} km/s`;
-
-        document.getElementById('time-current').textContent = `Day ${(currentTimeSec / SEC_PER_DAY).toFixed(2)}`;
-        scrubber.value = Math.round((currentTimeSec / (maxT || 1)) * 1000);
-
-        // Update 2D Chart Playhead & Projected 3D Labels
-        drawTelemetryChart(currentTimeSec);
-        updateProjectedLabel(document.getElementById('label-tli'), markerTLI.position);
-        updateProjectedLabel(document.getElementById('label-peri'), markerPeri.position);
-        updateProjectedLabel(document.getElementById('label-end'), markerEnd.position);
+      if (isPlaying && sim) {
+        playhead += (dtSec * playSpeed) / 16.0;
+        if (playhead >= 1.0) playhead = 0.0;
+        slider.value = playhead;
       }
 
+      const sp = getSampleAt(playhead);
+      prevMoonPos.copy(moonGroup.position);
+      prevCraftPos.copy(craftGroup.position);
+
+      // Animate Earth rotation & cloud drift
+      earthMesh.rotation.y += dtSec * 0.09;
+      cloudMesh.rotation.y += dtSec * 0.125;
+      earthUniforms.uCloudShift.value = (earthUniforms.uCloudShift.value + dtSec * 0.004) % 1.0;
+
+      // Update Moon & SOI position (tidally locked to Earth)
+      const mWorld = toWorld(sp.mx, sp.my, 0, sp.t, sim.th0);
+      moonGroup.position.copy(mWorld);
+      moonSoiMesh.position.copy(mWorld);
+      moonSoiMesh.visible = overlays.soi;
+      moonMesh.rotation.y = frameMode === 'rotating' ? Math.PI : (sim.th0 + OMEGA_MOON * sp.t + Math.PI);
+
+      // Update Lagrange points (L1-L5)
+      if (overlays.lagrange) {
+        const thMoon = sim.th0 + OMEGA_MOON * sp.t;
+        const cM = Math.cos(thMoon), sM = Math.sin(thMoon);
+        for (let i = 0; i < 5; i++) {
+          const [lx, ly] = lagrangeLocal[i];
+          const gx = lx * cM - ly * sM;
+          const gy = lx * sM + ly * cM;
+          const lw = toWorld(gx, gy, 0, sp.t, sim.th0);
+          lagrangeMeshes[i].position.copy(lw);
+          lagrangeMeshes[i].rotation.y += dtSec * 0.8;
+          positionLabel(lblLagrange[i], lw, true);
+        }
+      } else {
+        for (let i = 0; i < 5; i++) lblLagrange[i].style.opacity = '0';
+      }
+
+      // Update Spacecraft position, attitude & scale
+      const cWorld = toWorld(sp.rx, sp.ry, sp.rz, sp.t, sim.th0);
+      craftGroup.position.copy(cWorld);
+
+      const nextSp = getSampleAt(Math.min(1, playhead + 0.002));
+      const nextWorld = toWorld(nextSp.rx, nextSp.ry, nextSp.rz, nextSp.t, sim.th0);
+      if (nextWorld.distanceToSquared(cWorld) > 1e-10) {
+        craftGroup.lookAt(nextWorld);
+      }
+
+      const distCam = camera.position.distanceTo(cWorld);
+      const craftScale = Math.min(2.3, Math.max(0.32, distCam * 0.036));
+      craftGroup.scale.setScalar(craftScale);
+
+      // TLI Burn Plume & Dynamic Flicker
+      const tDays = sp.t / 86400;
+      const burning = tDays < 0.14;
+      plumeGroup.visible = burning;
+      if (burning) {
+        const flick = 0.82 + Math.random() * 0.36;
+        plumeOuter.scale.set(1, flick, 1);
+        plumeCore.scale.set(1, 0.9 + Math.random() * 0.25, 1);
+        thrusterLight.intensity = 1.8 + Math.random() * 1.0;
+      }
+
+      // Update Active Flown Trail
+      const drawCount = Math.max(2, Math.floor(playhead * (sim.samples.length - 1)) + 1);
+      activeTrailLine.geometry.setDrawRange(0, drawCount);
+
+      // Animate Directional Pulse Beads along trajectory
+      for (let i = 0; i < pulseBeads.length; i++) {
+        const f = ((now * 0.000055) + i / pulseBeads.length) % 1.0;
+        const ps = getSampleAt(f);
+        pulseBeads[i].position.copy(toWorld(ps.rx, ps.ry, ps.rz, ps.t, sim.th0));
+        pulseBeads[i].material.color.setHex(ps.idx <= sim.periIdx ? 0x38bdf8 : 0xf59e0b);
+      }
+
+      // Update Velocity & Gravity Vector Arrows
+      if (overlays.vectors) {
+        velArrow.visible = true;
+        gravArrow.visible = true;
+        velArrow.position.copy(cWorld);
+        gravArrow.position.copy(cWorld);
+
+        const vDir = new THREE.Vector3().subVectors(nextWorld, cWorld).normalize();
+        const vLen = Math.min(4.2, Math.max(0.9, sp.spd * 0.38)) * (craftScale * 0.75);
+        if (vDir.lengthSq() > 0.1) velArrow.setDirection(vDir);
+        velArrow.setLength(vLen, vLen * 0.22, vLen * 0.11);
+
+        // Rotate acceleration vector if in rotating frame
+        let ax = sp.ax, ay = sp.ay, az = sp.az;
+        if (frameMode === 'rotating') {
+          const th = -(sim.th0 + OMEGA_MOON * sp.t);
+          const c = Math.cos(th), s = Math.sin(th);
+          const nax = ax * c - ay * s;
+          const nay = ax * s + ay * c;
+          ax = nax; ay = nay;
+        }
+        const gDir = new THREE.Vector3(ax, az, -ay);
+        const gMag = gDir.length();
+        if (gMag > 1e-9) {
+          gDir.normalize();
+          const gLen = Math.min(3.5, Math.max(0.8, Math.log10(1 + gMag * 1e5) * 0.85)) * (craftScale * 0.75);
+          gravArrow.setDirection(gDir);
+          gravArrow.setLength(gLen, gLen * 0.22, gLen * 0.11);
+        }
+      } else {
+        velArrow.visible = false;
+        gravArrow.visible = false;
+      }
+
+      // Smooth Camera Transitions & Moving Target Tracking
+      if (camLerpActive) {
+        if (camMode === 'moon') {
+          camGoalTarget.copy(moonGroup.position);
+          camGoalPos.copy(moonGroup.position).add(new THREE.Vector3(2.8, 1.6, 3.2));
+        } else if (camMode === 'craft') {
+          camGoalTarget.copy(craftGroup.position);
+          camGoalPos.copy(craftGroup.position).add(new THREE.Vector3(2.0, 1.1, 2.2));
+        }
+        camera.position.lerp(camGoalPos, 0.08);
+        controls.target.lerp(camGoalTarget, 0.10);
+        if (camera.position.distanceTo(camGoalPos) < 0.08) camLerpActive = false;
+      } else if (camMode === 'moon') {
+        const delta = new THREE.Vector3().subVectors(moonGroup.position, prevMoonPos);
+        if (delta.length() < 12) { controls.target.add(delta); camera.position.add(delta); }
+        else controls.target.copy(moonGroup.position);
+      } else if (camMode === 'craft') {
+        const delta = new THREE.Vector3().subVectors(craftGroup.position, prevCraftPos);
+        if (delta.length() < 12) { controls.target.add(delta); camera.position.add(delta); }
+        else controls.target.copy(craftGroup.position);
+      }
+
+      // Update Floating 3D Labels
+      positionLabel(lblEarth, new THREE.Vector3(0, earthGroup.scale.y * 1.18, 0), true);
+      positionLabel(lblMoon,  moonGroup.position.clone().add(new THREE.Vector3(0, moonGroup.scale.y * 1.5, 0)), true);
+      positionLabel(lblCraft, cWorld.clone().add(new THREE.Vector3(0, craftScale * 0.55, 0)), true);
+      positionLabel(lblPeri,  periMarker.position, sim.outcome !== 'LUNAR_IMPACT');
+      const lastSp = sim.samples[sim.samples.length - 1];
+      positionLabel(lblEnd, toWorld(lastSp.rx, lastSp.ry, lastSp.rz, lastSp.t, sim.th0), true);
+
+      // Update Live HUD Telemetry
+      document.getElementById('t-day').textContent = formatMET(tDays);
+      document.getElementById('t-speed').textContent = `${sp.spd.toFixed(2)} km/s`;
+      document.getElementById('t-earth-alt').textContent = `${Math.max(0, sp.eAlt).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`;
+      document.getElementById('t-moon-alt').textContent = `${Math.max(0, sp.mAlt).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`;
+      document.getElementById('t-moon-spd').textContent = `${sp.vRel.toFixed(2)} km/s`;
+      document.getElementById('t-energy').textContent = `${sp.energy >= 0 ? '+' : ''}${sp.energy.toFixed(2)} km²/s²`;
+      document.getElementById('scrub-time').textContent = tDays.toFixed(2);
+      document.getElementById('scrub-phase').textContent =
+        burning ? 'TLI BURN ACTIVE' :
+        sp.idx < sim.periIdx ? 'OUTBOUND CISLUNAR TRANSIT' :
+        sim.outcome === 'LUNAR_IMPACT' && playhead > 0.96 ? 'LUNAR SURFACE IMPACT' :
+        sim.outcome === 'ESCAPE' ? 'POST-FLYBY HYPERBOLIC ESCAPE' : 'FREE-RETURN LEG';
+
+      drawChart(playhead);
       controls.update();
-      renderer.render(scene, camera);
+
+      if (overlays.bloom) composer.render();
+      else renderer.render(scene, camera);
     }
 
-    // Initialize on window load
-    window.onload = function () {
-      applyBodyScales();
-      recalculateSimulation(true);
-      requestAnimationFrame(animate);
-    };
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
